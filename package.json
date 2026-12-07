@@ -43,7 +43,7 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/chrome": "0.3.9",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "^9.1.7",
