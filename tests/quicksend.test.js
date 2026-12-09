@@ -2,7 +2,8 @@ import { addFeedbackChrome } from "./chrome-mock.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock the pagecontext module
-vi.mock("../src/pagecontext.js", () => ({
+vi.mock("../src/pagecontext.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   getPageContext: vi.fn(),
 }));
 
@@ -56,6 +57,39 @@ describe("handleQuickSend", () => {
     expect(chrome.action.openPopup).toHaveBeenCalled();
     // Should reset popup to empty so onClicked fires next time
     expect(chrome.action.setPopup).toHaveBeenCalledWith({ popup: "" });
+  });
+
+  it("collects full text only for the matched template and preserves literal syntax", async () => {
+    const config = {
+      id: "text",
+      name: "Text",
+      url: "https://example.com/hook",
+      method: "POST",
+      params: [{ key: "text", value: "{{page.text}}" }],
+    };
+    storageMock.local.get.mockResolvedValue({
+      hooky: {
+        templates: [config],
+        quickSendRules: [
+          {
+            id: "rule",
+            enabled: true,
+            field: "url",
+            operator: "contains",
+            value: "example.com",
+            templateId: "text",
+          },
+        ],
+      },
+    });
+    const tab = { id: 1, url: "https://example.com" };
+    getPageContext
+      .mockResolvedValueOnce({ page: { url: tab.url } })
+      .mockResolvedValueOnce({ page: { url: tab.url, text: "Full page\n{{send.id}}" } });
+    await handleQuickSend(tab);
+    expect(getPageContext).toHaveBeenNthCalledWith(1, tab);
+    expect(getPageContext).toHaveBeenNthCalledWith(2, tab, config);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ text: "Full page\n{{send.id}}" });
   });
 
   it("should open popup when store has empty templates", async () => {

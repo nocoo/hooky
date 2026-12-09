@@ -2,6 +2,10 @@
 
 Accident narratives and original lessons. Historical instructions below describe their time; the current handbook and its local-isolation contract take precedence.
 
+## 2026-10-27: Full-text browser fixture stalled in a background tab
+
+While adding the page.text scenario, I opened the article tab before interacting with the settings tab. The first browser run completed 84 checks, then failed with a Runtime.callFunctionOn protocol timeout before the new scenario's first assertion. Creating the article only after finishing settings interactions removed the stall; the full suite then passed 171 checks without raising timeouts. I also corrected the insertion fixture to provide a parameter key, because unnamed rows are intentionally excluded from request previews. Keep the page under UI interaction active, create subsequent tabs only when needed, and configure complete key/value rows before asserting request contents. The failed run used a temporary extension/profile and a loopback receiver; no live webhook or user profile was involved.
+
 ## Undated entries migrated from CLAUDE.md
 
 - **German locale Unicode quotes**: `„"` curly quotes break JSON parsing. Use `«»` instead.

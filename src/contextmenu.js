@@ -102,7 +102,7 @@ export async function handleContextMenuClick(info, tab) {
   const config = store.templates.find((t) => t.id === templateId);
   if (!config?.url) return;
 
-  const context = await getPageContext(tab);
+  const context = await getPageContext(tab, config);
   if (typeof info.selectionText === "string") context.page.selection = info.selectionText;
   await sendWebhook(config, context, { tab, source: "context" });
 }

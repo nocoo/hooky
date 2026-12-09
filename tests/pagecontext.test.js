@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getPageContext } from "../src/pagecontext.js";
+import { getPageContext, usesPageText } from "../src/pagecontext.js";
 
 describe("getPageContext", () => {
   beforeEach(() => {
@@ -8,6 +8,31 @@ describe("getPageContext", () => {
         executeScript: vi.fn(),
       },
     };
+  });
+
+  it("requests text only when a used parameter or header references page.text", async () => {
+    const page = { text: "Full page" };
+    chrome.scripting.executeScript.mockResolvedValue([{ result: { page } }]);
+    const ctx = await getPageContext(
+      { id: 1 },
+      { headers: [{ key: "X-Text", value: "{{ page.text }}" }] },
+    );
+    expect(chrome.scripting.executeScript).toHaveBeenCalledWith({
+      target: { tabId: 1 },
+      func: expect.any(Function),
+      args: [true],
+    });
+    expect(ctx.page.text).toBe("Full page");
+  });
+
+  it("keeps restricted-page fallback when text is requested", async () => {
+    chrome.scripting.executeScript.mockRejectedValue(new Error("Restricted page"));
+    const ctx = await getPageContext(
+      { id: 1, url: "chrome://settings", title: "Settings" },
+      { params: [{ key: "text", value: "{{page.text}}" }] },
+    );
+    expect(ctx.page.url).toBe("chrome://settings");
+    expect(ctx.page.text).toBeUndefined();
   });
 
   it("should return fallback when tab is null", async () => {
@@ -58,6 +83,7 @@ describe("getPageContext", () => {
     expect(chrome.scripting.executeScript).toHaveBeenCalledWith({
       target: { tabId: 42 },
       func: expect.any(Function),
+      args: [false],
     });
     expect(ctx).toEqual(pageData);
   });
@@ -120,5 +146,28 @@ describe("getPageContext", () => {
     expect(call.target).toEqual({ tabId: 5 });
     expect(typeof call.func).toBe("function");
     expect(call.func.name).toBe("extractPageContext");
+  });
+});
+
+describe("usesPageText", () => {
+  it.each([
+    [undefined, false],
+    [{}, false],
+    [{ params: [{ key: "text", value: "{{page.text}}" }] }, true],
+    [{ headers: [{ key: "X-Text", value: "prefix {{ page.text }} suffix" }] }, true],
+    [{ params: [{ key: "", value: "{{page.text}}" }] }, false],
+    [
+      { params: [{ key: "text", value: "{{page.selection}} page.text {{page.text.extra}}" }] },
+      false,
+    ],
+    [
+      {
+        url: "https://example.com/{{page.text}}",
+        params: [{ key: "{{page.text}}", value: "literal" }],
+      },
+      false,
+    ],
+  ])("detects text bindings in %j", (config, expected) => {
+    expect(usesPageText(config)).toBe(expected);
   });
 });

@@ -207,7 +207,7 @@ describe("handleContextMenuClick", () => {
 
     await handleContextMenuClick(info, tab);
 
-    expect(getPageContext).toHaveBeenCalledWith(tab);
+    expect(getPageContext).toHaveBeenCalledWith(tab, templates[0]);
     expect(fetchMock).toHaveBeenCalledWith("https://slack.com/hook", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

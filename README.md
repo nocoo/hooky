@@ -45,11 +45,14 @@ Hooky 是一个 Chrome 扩展，用于保存 Webhook 模板，并在浏览网页
 | `{{page.url}}` | 页面 URL |
 | `{{page.title}}` | 页面标题 |
 | `{{page.selection}}` | 当前选中文本 |
+| `{{page.text}}` | 整个页面当前已渲染的纯文本，包含导航、正文及页脚 |
 | `{{page.meta.description}}` | description 元数据 |
 | `{{page.meta.og:title}}` | Open Graph 标题 |
 | `{{page.meta.og:description}}` | Open Graph 描述 |
 | `{{page.meta.og:image}}` | Open Graph 图片地址 |
 | `{{send.id}}` | 本次逻辑发送的 UUID，正文与请求头共用 |
+
+`{{page.text}}` 仅在当前模板的参数值或请求头值引用时采集，使用页面的 `document.body.innerText`，不会自动滚动、展开折叠内容、读取 iframe 或执行 OCR。全文可能包含敏感信息，发送前请检查；较长页面建议使用 POST。Hooky 不主动截断全文，实际发送仍受浏览器及接收端大小限制，不能保证任意大小的页面都能发送。无需新增权限。
 
 GET、DELETE 把参数放入查询字符串；POST、PUT、PATCH 发送 JSON 对象，参数值为字符串。Content-Type 固定为 application/json；带自定义请求头的请求不跟随重定向，Cookie、Host 等浏览器管理的请求头不可覆盖。Chrome 内部页等无法注入脚本的页面会退回可用的标签页信息，选中文本和元数据可能为空。
 

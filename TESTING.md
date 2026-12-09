@@ -14,6 +14,8 @@ bun run test:e2e
 
 Coverage gates remain at the native 95% thresholds for statements, branches, functions, and lines. Vitest sets `allowOnly` and `passWithNoTests` to false, and a selected-test reporter rejects skipped, todo, and empty collections. Unit tests cover all five HTTP methods, template/literal separation, shared UUIDs, concurrent requests, worker recovery, header validation and redaction, bounded response streams, typed business conditions, duplicate protection, notification permission denial/revocation, transient capture expiry, and the shipped UI.
 
+Page-text tests cover opt-in detection in parameters and headers, absent/restricted body fallback, long literal captures, and popup template switching while extraction is pending. The Chrome suite verifies settings insertion, native-popup preview and POST, context-menu and Quick Send delivery, below-fold text, hidden/script exclusion, and session-summary privacy using a synthetic long page.
+
 The Chrome suite launches a separate headless browser and a local receiver. It tests real extension messaging, requests and headers, session storage, page injection, and the production context-menu/Quick Send handlers. It copies runtime files to a temporary extension and adds a static worker driver there; no test entry points are packaged in Hooky. Use `EXTENSION_PATH` to test an unpacked build. Screenshots are written to `dist/verification/`.
 
 ## Local package and manual acceptance
@@ -23,6 +25,7 @@ The Chrome suite launches a separate headless browser and a local receiver. It t
 The following checks require a person using Chrome's toolbar, menus, permission prompts and OS notification settings. They are not recorded as accepted by the automated suite:
 
 - [ ] Start with existing 2.0 templates/rules. Verify that headers, response reading, completed duplicate protection and desktop notifications remain off unless configured.
+- [ ] Add `text = {{page.text}}` to a POST template. Review the full-text privacy hint and popup preview, switch between URL-only and full-text templates, and verify navigation/body/footer text reaches your test receiver without truncation or recursive variable expansion. Check a restricted page returns empty text and no new permission prompt appears.
 - [ ] Select text, use right-click → Hooky → a template, and deliberately miss the toast. Verify the persistent badge and **Latest send** entry make the outcome available without another request. Try both an ordinary webpage and a restricted Chrome page.
 - [ ] Exercise the actual toolbar Quick Send gesture, then use **Preview send** and **Latest send** without triggering its rule.
 - [ ] Configure notifications for errors only, then all results. Accept and deny permission, revoke it, and restore it from the explicit settings button. Check actual OS delivery with and without Do Not Disturb. Notifications must contain no captured content, credentials or receipt text.

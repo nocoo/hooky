@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "Stored locally, redacted in previews. Requests with custom headers do not follow redirects. Content-Type stays application/json."
   },
+  "pageTextHelp": {
+    "message": "page.text reads the current page's rendered text only when used. It may include sensitive content; review before sending. POST is recommended for large pages."
+  },
   "sendIdHelp": {
     "message": "send.id is one UUID per capture. The receiver must support idempotency to prevent duplicate writes."
   },

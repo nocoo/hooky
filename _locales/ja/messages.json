@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "ローカル保存し、プレビューでは非表示にします。カスタムヘッダー付きのリクエストはリダイレクトしません。Content-Type は application/json です。"
   },
+  "pageTextHelp": {
+    "message": "page.text は使用時のみ現在のページに描画された全文を取得します。機密情報を含む場合があるため、送信前に確認してください。長いページには POST を推奨します。"
+  },
   "sendIdHelp": {
     "message": "send.id はキャプチャごとに生成する UUID です。重複書き込みの防止には受信側の冪等性対応が必要です。"
   },

@@ -1,6 +1,6 @@
 import { sendWebhook } from "./send.js";
 import { openPanel } from "./feedback.js";
-import { getPageContext } from "./pagecontext.js";
+import { getPageContext, usesPageText } from "./pagecontext.js";
 import { findMatchingRule } from "./rules.js";
 
 /**
@@ -32,7 +32,8 @@ export async function handleQuickSend(tab) {
   if (matchedRule) {
     const config = store.templates.find((t) => t.id === matchedRule.templateId);
     if (config?.url) {
-      await sendWebhook(config, context, { tab, source: "quick" });
+      const capture = usesPageText(config) ? await getPageContext(tab, config) : context;
+      await sendWebhook(config, capture, { tab, source: "quick" });
       return;
     }
   }

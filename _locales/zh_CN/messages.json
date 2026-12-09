@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "本地保存，预览时隐藏。带自定义头的请求不跟随重定向。Content-Type 固定为 application/json。"
   },
+  "pageTextHelp": {
+    "message": "page.text 仅在使用时读取当前页面已渲染的全文纯文本。可能包含敏感信息，发送前请检查。较长页面建议使用 POST。"
+  },
   "sendIdHelp": {
     "message": "send.id 为每次采集生成一个 UUID。接收端必须支持幂等处理才能避免重复写入。"
   },

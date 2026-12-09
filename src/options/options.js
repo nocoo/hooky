@@ -249,6 +249,7 @@ function updatePreview() {
       url: "{{page.url}}",
       title: "{{page.title}}",
       selection: "{{page.selection}}",
+      text: "{{page.text}}",
       meta: {
         description: "{{page.meta.description}}",
         "og:title": "{{page.meta.og:title}}",

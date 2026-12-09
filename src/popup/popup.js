@@ -180,10 +180,10 @@ function openSettings() {
   chrome.runtime.openOptionsPage();
 }
 
-async function getPopupPageContext() {
+async function getPopupPageContext(config) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentTab = tab || null;
-  return getPageContext(tab);
+  return getPageContext(tab, config);
 }
 
 function renderParams(params, context) {
@@ -216,6 +216,8 @@ function renderParams(params, context) {
 
 function showTemplate(tpl) {
   currentTemplate = { ...tpl, method: tpl.method || "POST" };
+  document.getElementById("page-title").textContent = pageContext.page.title || t("currentPage");
+  document.getElementById("page-host").textContent = pageContext.page.url;
 
   const method = tpl.method || "POST";
   methodBadge.textContent = method;
@@ -257,7 +259,14 @@ function updateRequestPreview() {
 }
 
 async function sendWebhook() {
-  if (!currentTemplate || sending || duplicateOpen || !validationError.hidden) return;
+  if (
+    container.dataset.view !== "ready" ||
+    !currentTemplate ||
+    sending ||
+    duplicateOpen ||
+    !validationError.hidden
+  )
+    return;
 
   setSending(true);
 
@@ -307,29 +316,35 @@ async function init() {
   // Select active template
   const activeId = store.activeTemplateId || store.templates[0].id;
   templateSelect.value = activeId;
+  const activeTpl = store.templates.find((t) => t.id === activeId) || store.templates[0];
 
   // Get page context first
-  pageContext = await getPopupPageContext();
-  document.getElementById("page-title").textContent = pageContext.page.title || t("currentPage");
-  document.getElementById("page-host").textContent = pageContext.page.url;
+  pageContext = await getPopupPageContext(activeTpl);
 
   // Show the active template
-  const activeTpl = store.templates.find((t) => t.id === activeId) || store.templates[0];
   templateSelect.value = activeTpl.id;
   showView("ready");
   showTemplate(activeTpl);
 }
 
 templateSelect.addEventListener("change", async () => {
+  showView("loading");
+  templateSelect.disabled = true;
   try {
     const store = await loadStore();
     const tpl = store.templates.find((t) => t.id === templateSelect.value);
     if (tpl) {
       await setActiveTemplateId(tpl.id);
+      pageContext = await getPageContext(currentTab, tpl);
+      showView("ready");
       showTemplate(tpl);
+    } else {
+      showLoadError();
     }
   } catch {
     showLoadError();
+  } finally {
+    templateSelect.disabled = false;
   }
 });
 

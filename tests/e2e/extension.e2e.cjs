@@ -14,6 +14,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const { runCaptureScenarios } = require("./capture.cjs");
 const { runPopupLayoutScenarios } = require("./popup-layout.cjs");
+const { runPageTextScenarios } = require("./page-text.cjs");
 
 const EXTENSION_PATH = process.env.EXTENSION_PATH || path.resolve(__dirname, "../..");
 const TIMEOUT = 15000;
@@ -467,6 +468,8 @@ async function runTests() {
 
     console.log("\nTesting capture reliability and optional features...");
     await runCaptureScenarios({ browser, extensionId, port, requests: webhookRequests, assert });
+    console.log("\nTesting full-page text capture...");
+    await runPageTextScenarios({ browser, extensionId, port, requests: webhookRequests, assert });
     await runPopupLayoutScenarios({ browser, extensionId, assert });
   } catch (err) {
     console.error(`\n  ERROR: ${err.message}`);

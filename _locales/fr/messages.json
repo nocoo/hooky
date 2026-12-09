@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "Stockés localement, masqués dans les aperçus. Les requêtes avec des en-têtes personnalisés ne suivent pas les redirections. Content-Type reste application/json."
   },
+  "pageTextHelp": {
+    "message": "page.text lit le texte rendu de la page actuelle uniquement si utilisé. Il peut contenir des données sensibles : vérifiez avant l’envoi. POST est recommandé pour les pages longues."
+  },
   "sendIdHelp": {
     "message": "send.id est un UUID par capture. Le destinataire doit gérer l’idempotence pour éviter les doublons."
   },

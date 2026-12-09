@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "로컬에 저장되며 미리보기에서는 숨겨집니다. 사용자 지정 헤더가 있는 요청은 리디렉션을 따르지 않습니다. Content-Type은 application/json입니다."
   },
+  "pageTextHelp": {
+    "message": "page.text는 사용 시에만 현재 페이지에 렌더링된 전체 텍스트를 읽습니다. 민감한 정보가 포함될 수 있으니 전송 전에 확인하세요. 긴 페이지에는 POST를 권장합니다."
+  },
   "sendIdHelp": {
     "message": "send.id는 캡처마다 생성하는 UUID입니다. 중복 저장 방지를 위해 수신 측에서 멱등성을 지원해야 합니다."
   },

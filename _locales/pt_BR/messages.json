@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "Armazenados localmente e ocultos nas prévias. Solicitações com cabeçalhos personalizados não seguem redirecionamentos. Content-Type permanece application/json."
   },
+  "pageTextHelp": {
+    "message": "page.text lê o texto renderizado da página atual somente quando usado. Pode incluir dados sensíveis; revise antes de enviar. Recomenda-se POST para páginas longas."
+  },
   "sendIdHelp": {
     "message": "send.id é um UUID por captura. O destinatário deve suportar idempotência para evitar gravações duplicadas."
   },

@@ -24,7 +24,7 @@ Advanced fields are optional; missing values preserve the old HTTP-only behavior
 
 ### Template Variables
 
-Values in params and headers can use: `{{page.url}}`, `{{page.title}}`, `{{page.selection}}`, `{{page.meta.description}}`, `{{page.meta.og:title}}`, `{{page.meta.og:description}}`, `{{page.meta.og:image}}`, `{{send.id}}`.
+Values in params and headers can use: `{{page.url}}`, `{{page.title}}`, `{{page.selection}}`, `{{page.text}}`, `{{page.meta.description}}`, `{{page.meta.og:title}}`, `{{page.meta.og:description}}`, `{{page.meta.og:image}}`, `{{send.id}}`.
 
 The send pipeline owns UUID generation. Header and body bindings share one logical send ID. Preserve the distinction between untouched templates (`resolve: true` in an already-resolved popup payload) and literal edited/pasted values. Never resolve captured variable syntax a second time. Hooky does not automatically retry requests or promise server-side idempotency.
 
@@ -39,6 +39,8 @@ The send pipeline owns UUID generation. Header and body bindings share one logic
 ### Page Context Extraction
 
 Uses `chrome.scripting.executeScript()` to inject `extractPageContext()` from `src/pagecontext.js` on demand. No persistent content scripts. The `activeTab` permission grants temporary access when user clicks the extension icon or context menu item.
+
+`{{page.text}}` captures the top-level document's `document.body.innerText` only when the selected template references it in a nonempty parameter or header value. Quick Send matches rules before requesting text; popup template changes recapture context before enabling Send. Text includes rendered navigation and below-fold content, but does not traverse iframes or shadow roots, load more content, expand collapsed sections, or perform OCR. No additional permission is requested. Restricted-page fallback resolves missing text to an empty string. No application-level truncation is applied; browser and receiver limits still apply. Prefer POST for large captures. Captured text is literal and follows the existing memory-only capture/session-summary rules.
 
 ### Key Modules
 

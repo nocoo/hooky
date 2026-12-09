@@ -11,7 +11,7 @@
  * Self-contained extraction function injected into the tab.
  * Must NOT reference any outer scope — it runs in an isolated world.
  */
-function extractPageContext() {
+function extractPageContext(includeText = false) {
   const meta = {};
 
   const metaDescription = document.querySelector('meta[name="description"]');
@@ -34,6 +34,8 @@ function extractPageContext() {
       title: document.title,
       selection: window.getSelection()?.toString() || "",
       meta,
+      // biome-ignore lint/performance/useDomNodeTextContent: rendered text intentionally excludes hidden and script nodes
+      ...(includeText ? { text: document.body?.innerText || "" } : {}),
     },
   };
 }
@@ -57,19 +59,27 @@ function fallbackContext(tab) {
 
 export { extractPageContext };
 
+export function usesPageText(config) {
+  return [...(config?.params || []), ...(config?.headers || [])].some(
+    ({ key, value }) => key && /\{\{\s*page\.text\s*\}\}/.test(value),
+  );
+}
+
 /**
  * Get page context from a tab by injecting the extraction script.
  *
  * @param {chrome.tabs.Tab|null|undefined} tab
- * @returns {Promise<{ page: { url: string, title: string, selection: string, meta: object } }>}
+ * @param {object} [config] - Selected template; text is opt-in through its values.
+ * @returns {Promise<{ page: { url: string, title: string, selection: string, meta: object, text?: string } }>}
  */
-export async function getPageContext(tab) {
+export async function getPageContext(tab, config) {
   if (!tab?.id) return fallbackContext(tab);
 
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: extractPageContext,
+      args: [usesPageText(config)],
     });
 
     // executeScript returns an array of InjectionResult objects

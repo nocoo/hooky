@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "Lokal gespeichert, in Vorschauen verborgen. Anfragen mit eigenen Headern folgen keinen Weiterleitungen. Content-Type bleibt application/json."
   },
+  "pageTextHelp": {
+    "message": "page.text liest den dargestellten Text der aktuellen Seite nur bei Verwendung. Er kann sensible Daten enthalten; vor dem Senden prüfen. Für lange Seiten wird POST empfohlen."
+  },
   "sendIdHelp": {
     "message": "send.id ist eine UUID pro Erfassung. Der Empfänger muss Idempotenz unterstützen, um doppelte Einträge zu verhindern."
   },

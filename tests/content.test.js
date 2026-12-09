@@ -1,11 +1,40 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { extractPageContext } from "../src/pagecontext.js";
 
 describe("extractPageContext", () => {
   beforeEach(() => {
     document.title = "";
     document.head.innerHTML = "";
+    // biome-ignore lint/performance/useDomNodeTextContent: tests intentionally stub rendered innerText
+    delete document.body.innerText;
+  });
+
+  it("does not read body text without an explicit request", () => {
+    const read = vi.fn(() => "Private page text");
+    Object.defineProperty(document.body, "innerText", { configurable: true, get: read });
+    expect(extractPageContext().page).not.toHaveProperty("text");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("captures rendered text without trimming, truncating or resolving variables", () => {
+    const text = `  Navigation\n{{page.title}}\n${"Full page ".repeat(20000)}`;
+    Object.defineProperty(document.body, "innerText", { configurable: true, value: text });
+    expect(extractPageContext(true).page.text).toBe(text);
+  });
+
+  it("returns empty text when the body has no rendered text", () => {
+    expect(extractPageContext(true).page.text).toBe("");
+  });
+
+  it("returns empty text when the document has no body", () => {
+    const body = document.body;
+    body.remove();
+    try {
+      expect(extractPageContext(true).page.text).toBe("");
+    } finally {
+      document.documentElement.append(body);
+    }
   });
 
   it("should extract basic page info", () => {

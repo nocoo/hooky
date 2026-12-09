@@ -284,6 +284,9 @@
   "headersHelp": {
     "message": "儲存在本機，預覽時隱藏。含自訂標頭的請求不跟隨重新導向。Content-Type 固定為 application/json。"
   },
+  "pageTextHelp": {
+    "message": "page.text 僅在使用時讀取目前頁面已呈現的全文純文字。可能包含敏感資訊，傳送前請檢查。較長頁面建議使用 POST。"
+  },
   "sendIdHelp": {
     "message": "send.id 為每次擷取產生一個 UUID。接收端必須支援冪等處理才能避免重複寫入。"
   },

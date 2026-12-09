@@ -45,11 +45,14 @@ Rules support contains, equals, starts-with, ends-with, and regular-expression m
 | `{{page.url}}` | Page URL |
 | `{{page.title}}` | Page title |
 | `{{page.selection}}` | Current selection |
+| `{{page.text}}` | All currently rendered page text, including navigation, body and footer |
 | `{{page.meta.description}}` | Description metadata |
 | `{{page.meta.og:title}}` | Open Graph title |
 | `{{page.meta.og:description}}` | Open Graph description |
 | `{{page.meta.og:image}}` | Open Graph image URL |
 | `{{send.id}}` | One UUID per logical send, shared by body and headers |
+
+`{{page.text}}` reads `document.body.innerText` only when the selected template references it in a parameter or header value. It does not scroll, expand collapsed content, traverse iframes, or perform OCR. Review sensitive content before sending; POST is recommended for long pages. Hooky does not truncate this text, but browser and receiver size limits still apply. No additional permissions are required.
 
 GET and DELETE place parameters in the query string. POST, PUT, and PATCH send a JSON object whose parameter values are strings. Content-Type stays application/json. Requests with custom headers do not follow redirects, and browser-managed headers such as Cookie and Host cannot be overridden. Pages that block script injection, such as Chrome's internal pages, fall back to available tab information; selection and metadata may be empty.
 
