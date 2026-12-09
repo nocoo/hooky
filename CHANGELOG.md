@@ -5,13 +5,25 @@ All notable changes to Hooky will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-10-27
+
+### Added
+
+- Add `{{page.text}}` for the current top-level page's rendered plain text, including navigation and below-fold content, across popup, context-menu and Quick Send requests.
+- Add the full-text variable button, settings preview, and privacy/large-page guidance in all ten locales, with unit and isolated Chrome coverage for long literal captures.
+
+### Changed
+
+- Collect full text only when the selected template references it in a parameter or header value; no new permissions or dependencies are required.
+- Recapture page context on popup template changes and block sending until capture completes. Quick Send requests text only after matching a template.
+- Document sensitive-page handling and browser/receiver size limits. Full text is not silently truncated or persisted in session summaries; captured variable syntax stays literal.
+
 ## [2.2.3] - 2026-10-31
 
 ### Changed
 
 - Update Puppeteer to 25.16.0 for development and end-to-end testing.
 - Override transitive `minimatch` to 11.0.1 for GHSA-g3hv-75wg-m249.
-
 ## [2.2.2] - 2026-10-21
 
 ### Changed
