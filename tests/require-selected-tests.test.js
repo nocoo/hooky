@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   rmSync,
@@ -35,7 +36,12 @@ afterEach(() => {
 function runFixture(source) {
   const dir = mkdtempSync(path.join(tmpdir(), "hooky-selected-"));
   roots.push(dir);
-  symlinkSync(path.join(root, "node_modules"), path.join(dir, "node_modules"));
+  const isolatedNodeModules = path.join(dir, "node_modules");
+  mkdirSync(isolatedNodeModules);
+  for (const entry of readdirSync(path.join(root, "node_modules"))) {
+    if (entry === ".vite" || entry === ".vitest" || entry === ".vitest-cache") continue;
+    symlinkSync(path.join(root, "node_modules", entry), path.join(isolatedNodeModules, entry));
+  }
   const cacheDir = path.join(dir, "cache");
   writeFileSync(
     path.join(dir, "vitest.config.js"),
