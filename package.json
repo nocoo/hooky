@@ -47,7 +47,7 @@
     "@types/chrome": "0.3.10",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "^9.1.7",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "puppeteer": "25.19.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
