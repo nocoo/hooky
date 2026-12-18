@@ -14,7 +14,7 @@ Hooky is a Chrome extension for saving webhook templates and sending a page URL,
 
 Templates, rules, and appearance settings stay in local browser storage. The extension sends requests to your configured endpoints; parameter templates determine which page data enters each request. No account is required, and you provide the receiving webhook service.
 
-## v2.3.0
+## v2.3.1
 
 Adds `{{page.text}}` for the current page's rendered plain text in webhook parameters. Popup, context menu and Quick Send collect it only when the selected template uses it, without additional permissions. Includes navigation, body and footer text; does not load more content or silently truncate it. Review sensitive content before sending and prefer POST for long pages. Existing templates, rules and send feedback remain available. Chrome Web Store upload and approval remain separate manual steps.
 
@@ -141,7 +141,7 @@ bunx puppeteer browsers install chrome
 
 - [Privacy policy](../PRIVACY.md)
 - [Changelog](../CHANGELOG.md)
-- [v2.3.0 testing and manual acceptance](../TESTING.md)
+- [v2.3.1 testing and manual acceptance](../TESTING.md)
 - [Request parameter handling](../src/params.js)
 - [Rule matching](../src/rules.js)
 
