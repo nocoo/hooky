@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "bun:test";
 import { addFeedbackChrome } from "./chrome-mock.js";
 
 const config = {

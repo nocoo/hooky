@@ -16,7 +16,9 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
           .map((animation) => animation.finished),
       );
     });
-    await (await page.$(".container")).screenshot({
+    await (
+      await page.$(".container")
+    ).screenshot({
       path: path.resolve(`dist/verification/popup-${name}.png`),
     });
   };

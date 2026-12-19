@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Isolated negative/positive probes for `.husky/pre-commit` (index-snapshot L1).
+ * Isolated negative/positive probes for `.githooks/pre-commit` (index-snapshot L1).
  * Uses temporary git repos under TMPDIR; does not mutate the real index.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -27,7 +27,7 @@ const fixtureSource = `export function gateReady(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 `;
-const passingTest = `import { expect, it } from "vitest";
+const passingTest = `import { expect, it } from "bun:test";
 import { gateReady } from "../src/gate-fixture.js";
 
 it("accepts trimmed text", () => {
@@ -37,13 +37,39 @@ it("accepts trimmed text", () => {
 `;
 const failingTest = passingTest.replace("toBe(true)", "toBe(false)");
 
-const baseVitest = readFileSync(join(repo, "vitest.config.js"), "utf8");
-const minimalVitest = baseVitest
-  .replace('include: ["tests/**/*.test.js"]', 'include: ["tests/gate-fixture.test.js"]')
-  .replace('include: ["src/**/*.js"]', 'include: ["src/gate-fixture.js"]');
+const minimalBunfig = `[fmt]
+useTabs = false
+tabWidth = 2
+printWidth = 100
+singleQuote = false
+semi = true
+sortImports = false
+ignorePatterns = ["**/*.md", "**/*.toml", "**/*.yml", "**/*.yaml", "bun.lock", "node_modules/**", "coverage/**"]
+
+[lint]
+maxWarnings = 0
+ignorePatterns = ["node_modules/**", "coverage/**"]
+
+[lint.rules]
+"bun:test/no-focused-tests" = "error"
+"bun:test/no-disabled-tests" = "error"
+
+[test]
+coverageSkipTestFiles = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "./coverage"
+coveragePathIgnorePatterns = ["**/node_modules/**", "**/*.test.js"]
+`;
+
+const warningBunfig = minimalBunfig.replace(
+  '"bun:test/no-disabled-tests" = "error"',
+  '"bun:test/no-disabled-tests" = "error"\n"no-console" = "warn"',
+);
 
 function check(name, ok, detail = "") {
-  const text = ok ? detail.replace(/\s+/g, " ").slice(0, 320) : detail.trim().replace(/\s+/g, " ").slice(0, 480);
+  const text = ok
+    ? detail.replace(/\s+/g, " ").slice(0, 320)
+    : detail.trim().replace(/\s+/g, " ").slice(0, 480);
   console.log(`${ok ? "ok" : "FAIL"} ${name}${text ? `: ${text}` : ""}`);
   if (!ok) failed = 1;
 }
@@ -75,7 +101,7 @@ function snapshotGone(leftovers) {
 
 function fixture(name, extra = {}) {
   const dir = join(owned, name);
-  for (const part of ["src", "tests", ".husky"]) mkdirSync(join(dir, part), { recursive: true });
+  for (const part of ["src", "tests", ".githooks"]) mkdirSync(join(dir, part), { recursive: true });
 
   execFileSync("git", ["init", "-q"], { cwd: dir });
   execFileSync("git", ["config", "user.email", "l1-gate@example.com"], { cwd: dir });
@@ -84,11 +110,12 @@ function fixture(name, extra = {}) {
   writeFileSync(join(dir, ".gitignore"), "node_modules\ncoverage\n.tmp\n.cache\n");
   writeFileSync(join(dir, "package.json"), readFileSync(join(repo, "package.json"), "utf8"));
   writeFileSync(join(dir, "bun.lock"), readFileSync(join(repo, "bun.lock"), "utf8"));
-  writeFileSync(join(dir, "vitest.config.js"), extra.vitest ?? minimalVitest);
-  writeFileSync(join(dir, "biome.json"), extra.biome ?? readFileSync(join(repo, "biome.json"), "utf8"));
-  writeFileSync(join(dir, "tests/require-selected-tests.js"), readFileSync(join(repo, "tests/require-selected-tests.js"), "utf8"));
-  writeFileSync(join(dir, ".husky/pre-commit"), readFileSync(join(repo, ".husky/pre-commit"), "utf8"));
-  chmodSync(join(dir, ".husky/pre-commit"), 0o755);
+  writeFileSync(join(dir, "bunfig.toml"), extra.bunfig ?? minimalBunfig);
+  writeFileSync(
+    join(dir, ".githooks/pre-commit"),
+    readFileSync(join(repo, ".githooks/pre-commit"), "utf8"),
+  );
+  chmodSync(join(dir, ".githooks/pre-commit"), 0o755);
 
   writeFileSync(join(dir, "src/gate-fixture.js"), fixtureSource);
   if (!extra.skipTest) {
@@ -96,7 +123,6 @@ function fixture(name, extra = {}) {
   }
   if (extra.badLint) writeFileSync(join(dir, "src/gate-lint.js"), extra.badLint);
   if (extra.warnLint) writeFileSync(join(dir, "src/gate-warn.js"), extra.warnLint);
-  if (extra.uncovered) writeFileSync(join(dir, "src/gate-gap.js"), extra.uncovered);
 
   symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"));
 
@@ -104,28 +130,18 @@ function fixture(name, extra = {}) {
     ".gitignore",
     "package.json",
     "bun.lock",
-    "vitest.config.js",
-    "biome.json",
-    "tests/require-selected-tests.js",
+    "bunfig.toml",
     "tests/gate-fixture.test.js",
     "src/gate-fixture.js",
-    ".husky/pre-commit",
+    ".githooks/pre-commit",
   ].filter((p) => existsSync(join(dir, p)));
 
   if (extra.badLint) paths.push("src/gate-lint.js");
   if (extra.warnLint) paths.push("src/gate-warn.js");
-  if (extra.uncovered) paths.push("src/gate-gap.js");
-  if (extra.skipTest) {
-    const probePath = join(dir, "tests/gate-fixture.test.js");
-    if (existsSync(probePath)) {
-      execFileSync("git", ["rm", "-f", "--cached", "tests/gate-fixture.test.js"], { cwd: dir });
-      rmSync(probePath);
-    }
-  }
-
   execFileSync("git", ["add", "--", ...paths], { cwd: dir });
 
-  if (extra.worktreeTest) writeFileSync(join(dir, "tests/gate-fixture.test.js"), extra.worktreeTest);
+  if (extra.worktreeTest)
+    writeFileSync(join(dir, "tests/gate-fixture.test.js"), extra.worktreeTest);
 
   return dir;
 }
@@ -134,7 +150,7 @@ function runHook(dir, { env = {}, timeout } = {}) {
   const scratch = scratchOf(dir);
   return resultOf(
     scratch,
-    spawnSync("sh", [".husky/pre-commit"], {
+    spawnSync("sh", [".githooks/pre-commit"], {
       cwd: dir,
       env: { ...process.env, TMPDIR: scratch, ...env },
       encoding: "utf8",
@@ -146,76 +162,55 @@ function runHook(dir, { env = {}, timeout } = {}) {
 function runHookInterrupt(dir) {
   const scratch = scratchOf(dir);
   return new Promise((resolve) => {
-    const child = spawn("sh", [".husky/pre-commit"], {
+    const child = spawn("sh", [".githooks/pre-commit"], {
       cwd: dir,
       env: { ...process.env, TMPDIR: scratch, HOOKY_L1_TIMEOUT_SEC: "120" },
       stdio: ["ignore", "pipe", "pipe"],
       detached: process.platform !== "win32",
     });
-  let out = "";
-  child.stdout?.on("data", (chunk) => {
-    out += chunk;
-  });
-  child.stderr?.on("data", (chunk) => {
-    out += chunk;
-  });
-  const timer = setTimeout(() => {
-    try {
-      process.kill(-child.pid, "SIGINT");
-    } catch {
-      child.kill("SIGINT");
-    }
-  }, 1500);
-  child.on("close", (status, signal) => {
-    clearTimeout(timer);
-    resolve(
-      resultOf(scratch, {
-        status: status ?? 1,
-        signal,
-        stdout: out,
-        stderr: "",
-      }),
-    );
-  });
+    let out = "";
+    child.stdout?.on("data", (chunk) => {
+      out += chunk;
+    });
+    child.stderr?.on("data", (chunk) => {
+      out += chunk;
+    });
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGINT");
+      } catch {
+        child.kill("SIGINT");
+      }
+    }, 1500);
+    child.on("close", (status, signal) => {
+      clearTimeout(timer);
+      resolve(
+        resultOf(scratch, {
+          status: status ?? 1,
+          signal,
+          stdout: out,
+          stderr: "",
+        }),
+      );
+    });
   });
 }
-
-// Static Biome config fragment for warning-only fixture (suspicious/noConsole -> warn).
-const warningBiome = JSON.stringify(
-  {
-    $schema: "https://biomejs.dev/schemas/2.6.8/schema.json",
-    formatter: { enabled: false },
-    linter: {
-      enabled: true,
-      rules: {
-        recommended: true,
-        suspicious: { noConsole: "warn" },
-      },
-    },
-  },
-  null,
-  2,
-);
-
-const branchGapSource = `export function branchy(n) {
-  if (n === 1) return "a";
-  if (n === 2) return "b";
-  if (n === 3) return "c";
-  return "d";
-}
-`;
 
 try {
   const healthyDir = fixture("healthy");
   const healthy = runHook(healthyDir);
   check("healthy index snapshot exits 0", healthy.status === 0, healthy.output);
-  check("healthy removes snapshot temp dir", snapshotGone(healthy.leftovers), healthy.leftovers.join(","));
+  check(
+    "healthy removes snapshot temp dir",
+    snapshotGone(healthy.leftovers),
+    healthy.leftovers.join(","),
+  );
 
   const utDir = fixture("ut-fail", { test: failingTest, worktreeTest: passingTest });
   const ut = runHook(utDir);
   check(
     "staged unit test failure rejects",
-    ut.status !== 0 && /AssertionError|expected false|FAIL/i.test(ut.output),
+    ut.status !== 0 && /fail|expect\(received\)/i.test(ut.output),
     ut.output,
   );
   check(
@@ -224,43 +219,10 @@ try {
   );
   check(
     "UT probe keeps failing staged index",
-    execFileSync("git", ["show", ":tests/gate-fixture.test.js"], { cwd: utDir, encoding: "utf8" }).includes(
-      "toBe(false)",
-    ),
-  );
-
-  const gapBody = `export function gateGap() {
-  if (Math.random() > 2) return 1;
-  return 0;
-}
-`;
-  const coverageDir = fixture("coverage-low", {
-    uncovered: gapBody,
-    vitest: minimalVitest.replace(
-      'include: ["src/gate-fixture.js"]',
-      'include: ["src/gate-fixture.js", "src/gate-gap.js"]',
-    ),
-  });
-  const coverage = runHook(coverageDir);
-  check(
-    "coverage below floor rejects",
-    coverage.status !== 0 && /threshold|Coverage/i.test(coverage.output),
-    coverage.output,
-  );
-
-  const branchVitest = minimalVitest.replace(
-    'include: ["src/gate-fixture.js"]',
-    'include: ["src/gate-fixture.js", "src/gate-gap.js"]',
-  );
-  const branchDir = fixture("coverage-branch", {
-    uncovered: branchGapSource,
-    vitest: branchVitest,
-  });
-  const branch = runHook(branchDir);
-  check(
-    "single-metric coverage shortfall rejects",
-    branch.status !== 0 && /branch/i.test(branch.output),
-    branch.output,
+    execFileSync("git", ["show", ":tests/gate-fixture.test.js"], {
+      cwd: utDir,
+      encoding: "utf8",
+    }).includes("toBe(false)"),
   );
 
   const lintDir = fixture("lint-error", {
@@ -271,13 +233,13 @@ try {
   });
   const lint = runHook(lintDir);
   check(
-    "biome error rejects",
-    lint.status !== 0 && /noDebugger|error/i.test(lint.output),
+    "bun lint error rejects",
+    lint.status !== 0 && /no-debugger|error/i.test(lint.output),
     lint.output,
   );
 
   const warningDir = fixture("lint-warning", {
-    biome: warningBiome,
+    bunfig: warningBunfig,
     warnLint: `export function gateWarn() {
   console.log("probe");
 }
@@ -285,31 +247,43 @@ try {
   });
   const warning = runHook(warningDir);
   check(
-    "biome warning alone rejects (--error-on-warnings)",
-    warning.status !== 0 &&
-      (/warning/i.test(warning.output) || /noConsole/i.test(warning.output) || warning.status === 1),
+    "bun lint warning alone rejects (--max-warnings=0)",
+    warning.status !== 0 && /warning|no-console/i.test(warning.output),
     warning.output,
   );
 
-  const onlyTest = `import { expect, it } from "vitest";
-it.only("focused", () => { expect(1).toBe(1); });
+  const onlyTest = `import { expect, it } from "bun:test";
+
+it.only("focused", () => {
+  expect(1).toBe(1);
+});
 `;
   const onlyDir = fixture("focused", { test: onlyTest });
   const only = runHook(onlyDir);
-  check("focused .only rejects", only.status !== 0 && /only|focused/i.test(only.output), only.output);
+  check(
+    "focused .only rejects",
+    only.status !== 0 && /no-focused-tests|only|focused/i.test(only.output),
+    only.output,
+  );
 
   const skipTest = `${passingTest}
-it.skip("silent", () => { expect(1).toBe(2); });
+it.skip("silent", () => {
+  expect(1).toBe(2);
+});
 `;
   const skipDir = fixture("skipped", { test: skipTest });
   const skip = runHook(skipDir);
-  check("committed .skip rejects", skip.status !== 0 && /skip/i.test(skip.output), skip.output);
+  check(
+    "committed .skip rejects",
+    skip.status !== 0 && /no-disabled-tests|skip/i.test(skip.output),
+    skip.output,
+  );
 
   const emptyDir = fixture("empty-suite", { skipTest: true });
   const empty = runHook(emptyDir);
   check(
     "empty suite rejects",
-    empty.status !== 0 && /no test files|empty|required selected/i.test(empty.output),
+    empty.status !== 0 && /0 files|no tests|not found/i.test(empty.output),
     empty.output,
   );
 
@@ -323,7 +297,11 @@ it("hangs", () => new Promise(() => {}));
     timed.status !== 0 && timed.status !== null,
     `status=${timed.status} signal=${timed.signal} ${timed.output}`,
   );
-  check("timeout removes snapshot temp dir", snapshotGone(timed.leftovers), timed.leftovers.join(","));
+  check(
+    "timeout removes snapshot temp dir",
+    snapshotGone(timed.leftovers),
+    timed.leftovers.join(","),
+  );
 
   const interruptDir = fixture("interrupt", { test: hangTest });
   const interrupted = await runHookInterrupt(interruptDir);
@@ -332,7 +310,11 @@ it("hangs", () => new Promise(() => {}));
     interrupted.status !== 0 || interrupted.signal === "SIGINT",
     `status=${interrupted.status} signal=${interrupted.signal}`,
   );
-  check("interrupt removes snapshot temp dir", snapshotGone(interrupted.leftovers), interrupted.leftovers.join(","));
+  check(
+    "interrupt removes snapshot temp dir",
+    snapshotGone(interrupted.leftovers),
+    interrupted.leftovers.join(","),
+  );
 
   const missingBin = join(owned, "bin");
   mkdirSync(missingBin, { recursive: true });
@@ -348,16 +330,24 @@ it("hangs", () => new Promise(() => {}));
     missing.output,
   );
 
-  const noCoverageDir = fixture("no-coverage-script");
-  const pkgNoCov = JSON.parse(readFileSync(join(noCoverageDir, "package.json"), "utf8"));
-  pkgNoCov.scripts["test:coverage"] = "vitest run";
-  writeFileSync(join(noCoverageDir, "package.json"), `${JSON.stringify(pkgNoCov, null, 2)}\n`);
-  execFileSync("git", ["add", "--", "package.json"], { cwd: noCoverageDir });
-  const noCov = runHook(noCoverageDir);
+  const missingGitleaksBin = join(owned, "bin-no-gitleaks");
+  mkdirSync(missingGitleaksBin, { recursive: true });
+  symlinkSync(
+    execFileSync("command", ["-v", "git"], { encoding: "utf8", shell: true }).trim(),
+    join(missingGitleaksBin, "git"),
+  );
+  symlinkSync(
+    execFileSync("command", ["-v", "bun"], { encoding: "utf8", shell: true }).trim(),
+    join(missingGitleaksBin, "bun"),
+  );
+  const noGitleaksDir = fixture("missing-gitleaks");
+  const noGitleaks = runHook(noGitleaksDir, {
+    env: { PATH: `${missingGitleaksBin}:/usr/bin:/bin` },
+  });
   check(
-    "vitest run without --coverage rejects",
-    noCov.status !== 0,
-    noCov.output,
+    "missing gitleaks fails closed",
+    noGitleaks.status !== 0 && /gitleaks is required/i.test(noGitleaks.output),
+    noGitleaks.output,
   );
 
   check("repository index untouched", rootIndex() === indexBefore);

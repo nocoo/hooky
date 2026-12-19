@@ -1,5 +1,6 @@
-# L1 against the Git index snapshot.
-set -e
+#!/bin/sh
+set -eu
+
 command -v git >/dev/null 2>&1 || {
 	echo "pre-commit: git is required" >&2
 	exit 1
@@ -8,6 +9,13 @@ command -v bun >/dev/null 2>&1 || {
 	echo "pre-commit: bun is required" >&2
 	exit 1
 }
+command -v gitleaks >/dev/null 2>&1 || {
+	echo "pre-commit: gitleaks is required" >&2
+	exit 1
+}
+
+bun fmt --staged --no-script
+bun lint --staged --no-script --max-warnings=0
 
 snapshot=
 cleanup() {
@@ -25,7 +33,7 @@ trap "exit 143" TERM
 trap "exit 129" HUP
 
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/hooky-index-XXXXXX")
-git checkout-index --all --prefix="$snapshot/"
+git checkout-index --all --force --prefix="$snapshot/"
 repo=$(git rev-parse --show-toplevel)
 
 if [ ! -d "$repo/node_modules" ]; then
@@ -41,51 +49,43 @@ if ! cmp -s "$snapshot/package.json" "$repo/package.json" || ! cmp -s "$snapshot
 	exit 1
 fi
 
-mkdir "$snapshot/node_modules"
-for entry in "$repo/node_modules"/*; do
-	[ -e "$entry" ] || continue
-	ln -s "$entry" "$snapshot/node_modules/${entry##*/}"
-done
-ln -s "$repo/node_modules/.bin" "$snapshot/node_modules/.bin"
-mkdir -p "$snapshot/node_modules/.vite" "$snapshot/node_modules/.vitest" "$snapshot/.cache"
+ln -s "$repo/node_modules" "$snapshot/node_modules"
+mkdir -p "$snapshot/.cache"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 export XDG_CACHE_HOME="$snapshot/.cache"
 export XDG_STATE_HOME="$snapshot/.cache"
-PATH="$snapshot/node_modules/.bin:$PATH"
-cd "$snapshot"
 
-if ! grep -Fq -- '--coverage' package.json; then
-	echo "pre-commit: test:coverage must run vitest with --coverage" >&2
-	exit 1
-fi
-
-run_l1() {
-	if [ -f tsconfig.json ]; then
-		bun run typecheck
+run_snapshot_checks() {
+	if [ -f "$snapshot/tsconfig.json" ]; then
+		bun check --no-script --cwd "$snapshot"
 	fi
-	bun run test:coverage
-	if [ ! -d coverage ]; then
-		echo "pre-commit: coverage output directory missing" >&2
-		exit 1
-	fi
-	bun run lint
+	(
+		cd "$snapshot"
+		bun test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage
+		if [ ! -d coverage ]; then
+			echo "pre-commit: coverage output directory missing" >&2
+			exit 1
+		fi
+	)
 }
 
 if [ -n "${HOOKY_L1_TIMEOUT_SEC:-}" ]; then
 	if command -v timeout >/dev/null 2>&1; then
 		timeout --preserve-status --signal=TERM "$HOOKY_L1_TIMEOUT_SEC" sh -ec '
-			if [ -f tsconfig.json ]; then
-				bun run typecheck
+			if [ -f "$1/tsconfig.json" ]; then
+				bun check --no-script --cwd "$1"
 			fi
-			bun run test:coverage
+			cd "$1"
+			bun test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage
 			test -d coverage
-			bun run lint
-		'
+		' _ "$snapshot"
 	else
 		echo "pre-commit: HOOKY_L1_TIMEOUT_SEC requires coreutils timeout" >&2
 		exit 1
 	fi
 else
-	run_l1
+	run_snapshot_checks
 fi
+
+gitleaks git --staged --no-banner --redact

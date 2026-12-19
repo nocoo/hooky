@@ -148,7 +148,9 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
       path: path.resolve(`dist/verification/settings-typography-${theme}.png`),
     });
     await options.$eval(".sidebar-note", (el) => el.scrollIntoView({ block: "center" }));
-    await (await options.$(".sidebar-note")).screenshot({
+    await (
+      await options.$(".sidebar-note")
+    ).screenshot({
       path: path.resolve(`dist/verification/settings-signature-${theme}.png`),
     });
   }

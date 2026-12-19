@@ -3,16 +3,19 @@
   "version": "2.3.1",
   "description": "",
   "main": "index.js",
+  "packageManager": "bun@1.5.0",
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "lint": "biome check --error-on-warnings src/ tests/",
-    "lint:fix": "biome check --write src/ tests/",
-    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "lint:fix": "bun lint --no-script --fix",
+    "format": "bun fmt --check --no-script",
+    "format:write": "bun fmt --no-script",
+    "typecheck": "bun check --no-script",
+    "check": "bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun check --no-script",
     "build": "bash scripts/build.sh",
     "test:e2e": "node tests/e2e/extension.e2e.cjs",
-    "prepare": "husky",
     "materials": "python3 scripts/materials/build.py",
     "materials:check": "node scripts/materials/check.cjs",
     "test:l1-gate": "node scripts/verify-l1-gate.mjs"
@@ -30,27 +33,16 @@
   },
   "homepage": "https://github.com/nocoo/hooky#readme",
   "overrides": {
-    "rollup": "4.59.0",
     "@humanfs/node": "^0.16.8",
     "basic-ftp": "^6.2.6",
     "brace-expansion": "5.0.12",
-    "esbuild": "^0.28.1",
     "minimatch": "11.0.1",
-    "nanoid": "^3.3.17",
-    "picomatch": "^4.0.4",
-    "postcss": "^8.5.18",
-    "vite": "7.3.8",
     "ws": "^8.23.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
     "@types/chrome": "0.3.10",
-    "@vitest/coverage-v8": "5.1.2",
-    "husky": "^9.1.7",
     "jsdom": "31.3.0",
-    "puppeteer": "25.19.0",
-    "typescript": "7.0.2",
-    "vitest": "5.1.2"
+    "puppeteer": "25.19.0"
   },
   "dependencies": {
     "basic-ftp": "6.2.6"

@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const messages = JSON.parse(readFileSync("_locales/en/messages.json", "utf8"));
