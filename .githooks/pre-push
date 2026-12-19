@@ -1,1 +1,3 @@
+#!/bin/sh
+set -eu
 bun run build && bun run test && bun run lint

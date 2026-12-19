@@ -1,5 +1,4 @@
-// @vitest-environment jsdom
-import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "bun:test";
 import { showPageFeedback } from "../src/feedback.js";
 
 const labels = { view: "Latest send", close: "Dismiss" };

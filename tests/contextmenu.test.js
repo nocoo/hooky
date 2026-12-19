@@ -1,5 +1,5 @@
 import { addFeedbackChrome } from "./chrome-mock.js";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 
 // Mock the pagecontext module
 vi.mock("../src/pagecontext.js", () => ({

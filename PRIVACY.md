@@ -1,6 +1,6 @@
 # Privacy Policy — Hooky
 
-Last updated: December 19, 2026 · v2.3.1
+Last updated: December 19, 2026 · v2.3.2
 
 ## Purpose
 

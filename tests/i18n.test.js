@@ -1,5 +1,4 @@
-// @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { applyI18n, t } from "../src/i18n.js";
 
 describe("t", () => {

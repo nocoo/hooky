@@ -5,6 +5,13 @@ All notable changes to Hooky will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.2] - 2026-12-19
+
+### Changed
+
+- Migrate tooling and CI workflows to Bun `1.5.0` native test, lint, format, and typecheck commands and `base-ci` `v2026.28`, moving Git hooks from `.husky/` to `.githooks/`.
+- Remove Biome, Husky, TypeScript, Vitest, and related transitive overrides in favor of `bunfig.toml`, `tests/dom-preload.js`, and updated L1 gate verification.
+
 ## [2.3.1] - 2026-12-19
 
 ### Security

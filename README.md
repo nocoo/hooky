@@ -14,7 +14,7 @@ Hooky 是一个 Chrome 扩展，用于保存 Webhook 模板，并在浏览网页
 
 模板、规则和外观设置保存在浏览器本地。请求由扩展发送到你配置的地址，页面数据是否进入请求取决于参数模板。扩展无需账号，接收请求的 Webhook 服务需要自行准备。
 
-## v2.3.1
+## v2.3.2
 
 新增 `{{page.text}}`，把当前页面已渲染的全文纯文本放入 Webhook 参数。弹窗、右键菜单和 Quick Send 均支持；仅在所选模板引用该变量时采集，无需新增权限。包含导航、正文和页脚，不会自动加载更多内容或静默截断。发送前请检查敏感信息，长页面建议使用 POST。保留现有模板、规则和发送反馈；Chrome Web Store 上传和审核仍需单独进行。
 
@@ -141,7 +141,7 @@ bunx puppeteer browsers install chrome
 
 - [隐私说明](PRIVACY.md)
 - [版本记录](CHANGELOG.md)
-- [v2.3.1 测试与人工验收](TESTING.md)
+- [v2.3.2 测试与人工验收](TESTING.md)
 - [请求参数处理](src/params.js)
 - [规则匹配](src/rules.js)
 
