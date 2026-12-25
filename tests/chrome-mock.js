@@ -19,6 +19,9 @@ export function addFeedbackChrome(target, initial = {}) {
     set: vi.fn(async (values) => {
       Object.assign(session, structuredClone(values));
     }),
+    remove: vi.fn(async (keys) => {
+      for (const key of Array.isArray(keys) ? keys : [keys]) delete session[key];
+    }),
   };
   target.storage.onChanged ||= { addListener: vi.fn() };
   target.i18n ||= {
@@ -46,17 +49,21 @@ export function addFeedbackChrome(target, initial = {}) {
   target.scripting ||= { executeScript: vi.fn().mockResolvedValue([{ result: true }]) };
   target.tabs ||= {};
   target.tabs.create ||= vi.fn().mockResolvedValue();
+  target.tabs.onRemoved ||= { addListener: vi.fn() };
   target.runtime ||= {};
   target.runtime.id ||= "hooky";
   target.runtime.getURL ||= (path) => `chrome-extension://hooky/${path}`;
   target.runtime.sendMessage ||= vi.fn().mockResolvedValue({ ok: true });
+  target.runtime.onInstalled ||= { addListener: vi.fn() };
+  target.runtime.onStartup ||= { addListener: vi.fn() };
   target.permissions ||= {
     contains: vi.fn().mockResolvedValue(false),
     request: vi.fn().mockResolvedValue(false),
+    onAdded: { addListener: vi.fn() },
   };
   target.notifications ||= {
     create: vi.fn().mockResolvedValue("notice"),
-    onClicked: { addListener: vi.fn() },
+    onClicked: { addListener: vi.fn(), hasListener: vi.fn().mockReturnValue(false) },
   };
   return session;
 }

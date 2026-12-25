@@ -71,7 +71,11 @@ describe("extractPageContext", () => {
       ["og:image", "https://img.com/pic.png"],
     ];
 
-    for (const [prop, content] of tags) {
+    for (const [prop, content] of [
+      ...tags,
+      ["og:url", "https://example.com/private"],
+      ["og:site_name", "Secret Site"],
+    ]) {
       const meta = document.createElement("meta");
       meta.setAttribute("property", prop);
       meta.setAttribute("content", content);
@@ -82,6 +86,8 @@ describe("extractPageContext", () => {
     expect(ctx.page.meta["og:title"]).toBe("OG Title");
     expect(ctx.page.meta["og:description"]).toBe("OG Desc");
     expect(ctx.page.meta["og:image"]).toBe("https://img.com/pic.png");
+    expect(ctx.page.meta["og:url"]).toBeUndefined();
+    expect(ctx.page.meta["og:site_name"]).toBeUndefined();
   });
 
   it("should handle empty meta description content", () => {

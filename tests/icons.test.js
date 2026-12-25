@@ -70,9 +70,9 @@ describe("official Lucide geometry", () => {
       { view: "View", close: "Close" },
       location.href,
     );
-    const mount = document.getElementById("__hooky_send_feedback");
-    verifyIcons(mount.shadowRoot.innerHTML);
-    mount.remove();
+    const state = globalThis[Symbol.for("hooky.pageFeedback")];
+    verifyIcons(state.root.innerHTML);
+    state.removeMount();
   });
 
   it("uses the official chevron for native selects", () => {

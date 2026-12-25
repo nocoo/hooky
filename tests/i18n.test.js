@@ -1,5 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "bun:test";
-import { applyI18n, t } from "../src/i18n.js";
+import { applyI18n, getUiLocale, t } from "../src/i18n.js";
+
+describe("getUiLocale", () => {
+  it("normalizes @@ui_locale underscores to BCP 47 hyphens", () => {
+    global.chrome = { i18n: { getMessage: vi.fn(() => "zh_CN") } };
+    expect(getUiLocale()).toBe("zh-CN");
+  });
+
+  it("falls back to getUILanguage and en when @@ui_locale is empty or unresolved", () => {
+    global.chrome = {
+      i18n: { getMessage: vi.fn(() => "@@ui_locale"), getUILanguage: vi.fn(() => "pt_BR") },
+    };
+    expect(getUiLocale()).toBe("pt-BR");
+    global.chrome = { i18n: { getMessage: vi.fn(() => "") } };
+    expect(getUiLocale()).toBe("en");
+  });
+});
 
 describe("t", () => {
   beforeEach(() => {
@@ -44,9 +60,13 @@ describe("applyI18n", () => {
     document.body.innerHTML = "";
   });
 
-  it("should set textContent for elements with data-i18n", () => {
+  it("should set textContent and document lang for elements with data-i18n", () => {
+    chrome.i18n.getMessage.mockImplementation((key) =>
+      key === "@@ui_locale" ? "ja" : key === "settingsTitle" ? "Hooky Settings" : "",
+    );
     document.body.innerHTML = '<h1 data-i18n="settingsTitle">Fallback</h1>';
     applyI18n();
+    expect(document.documentElement.lang).toBe("ja");
     expect(document.querySelector("h1").textContent).toBe("Hooky Settings");
   });
 

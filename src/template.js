@@ -31,7 +31,7 @@ function resolvePath(obj, path) {
   let current = obj;
 
   for (const segment of segments) {
-    if (current == null || typeof current !== "object") {
+    if (current == null || typeof current !== "object" || !Object.hasOwn(current, segment)) {
       return undefined;
     }
     current = current[segment];

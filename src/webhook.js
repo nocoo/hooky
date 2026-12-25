@@ -65,41 +65,58 @@ export function buildHeaders(rows = [], context = {}) {
   return headers;
 }
 
-/** Prepare once so the send guard compares exactly what will be sent. */
-export function prepareWebhook(config, context, alreadyResolved = false) {
+/** Check whether a URL uses non-loopback plain HTTP. */
+export function isInsecureHttpUrl(url) {
+  const endpoint = URL.parse(url);
+  if (!endpoint || endpoint.protocol !== "http:") return false;
+  const host = endpoint.hostname.toLowerCase();
+  return host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]" && host !== "::1";
+}
+
+function buildPreparedWebhook(config, context, alreadyResolved = false) {
   const { url, method, params } = config;
-  let endpoint;
-  try {
-    endpoint = new URL(url);
-  } catch {
+  const endpoint = URL.parse(url);
+  if (
+    !endpoint ||
+    !["http:", "https:"].includes(endpoint.protocol) ||
+    endpoint.username ||
+    endpoint.password
+  ) {
     throw new Error("invalidEndpoint");
   }
-  if (!["http:", "https:"].includes(endpoint.protocol)) throw new Error("invalidEndpoint");
   if (!METHODS.has(method)) throw new Error("invalidMethod");
   validateResponseConfig(config.response);
 
   const options = { method, headers: buildHeaders(config.headers, context) };
   // Custom headers can contain secrets under any name. Do not forward them on redirects.
   if (Object.keys(options.headers).length > 1) options.redirect = "error";
+  let bodyObject;
   if (!QUERY_METHODS.has(method)) {
-    options.body = JSON.stringify(buildRequestBody(params, context, alreadyResolved));
+    bodyObject = buildRequestBody(params, context, alreadyResolved);
+    options.body = JSON.stringify(bodyObject);
   }
   // URL fragments never reach the receiver and must not affect duplicate identity.
   return {
     url: buildRequestUrl(url, params, context, method, alreadyResolved).split("#")[0],
     options,
+    bodyObject,
   };
+}
+
+/** Prepare once so the send guard compares exactly what will be sent. */
+export function prepareWebhook(config, context, alreadyResolved = false) {
+  const { url, options } = buildPreparedWebhook(config, context, alreadyResolved);
+  return { url, options };
 }
 
 /** Preview requests with all custom header values redacted, including nonstandard API keys. */
 export function previewRequest(config, context, alreadyResolved = false) {
-  const request = prepareWebhook(config, context, alreadyResolved);
-  const lines = [`${request.options.method} ${request.url}`];
-  for (const [name, value] of Object.entries(request.options.headers)) {
+  const { url, options, bodyObject } = buildPreparedWebhook(config, context, alreadyResolved);
+  const lines = [`${options.method} ${url}`];
+  for (const [name, value] of Object.entries(options.headers)) {
     lines.push(`${name}: ${name === "Content-Type" ? value : "••••"}`);
   }
-  if (request.options.body)
-    lines.push("", JSON.stringify(JSON.parse(request.options.body), null, 2));
+  if (bodyObject !== undefined) lines.push("", JSON.stringify(bodyObject, null, 2));
   return lines.join("\n");
 }
 

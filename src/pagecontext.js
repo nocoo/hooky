@@ -19,11 +19,10 @@ function extractPageContext(includeText = false) {
     meta.description = metaDescription.getAttribute("content") || "";
   }
 
-  const ogTags = document.querySelectorAll('meta[property^="og:"]');
-  for (const tag of ogTags) {
-    const property = tag.getAttribute("property");
-    const content = tag.getAttribute("content");
-    if (property && content) {
+  for (const property of ["og:title", "og:description", "og:image"]) {
+    const tag = document.querySelector(`meta[property="${property}"]`);
+    const content = tag?.getAttribute("content");
+    if (content) {
       meta[property] = content;
     }
   }

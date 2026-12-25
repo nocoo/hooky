@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "bun:test";
-import { executeWebhook, buildHeaders, previewRequest } from "../src/webhook.js";
+import { executeWebhook, buildHeaders, previewRequest, isInsecureHttpUrl } from "../src/webhook.js";
 
 describe("executeWebhook", () => {
   it("rejects unsupported methods before making a request", async () => {
@@ -263,5 +263,24 @@ describe("template request headers", () => {
       { page: { title: "A B" } },
     );
     expect(preview).toBe("GET https://example.com/hook?q=A%20B\nContent-Type: application/json");
+  });
+
+  it("rejects URLs with embedded credentials before sending or previewing", async () => {
+    const withCreds = { ...config, url: "https://user:pass@example.com/hook" };
+    expect(() => previewRequest(withCreds, {})).toThrow("invalidEndpoint");
+    expect(await executeWebhook(withCreds, {})).toEqual({
+      ok: false,
+      state: "failed",
+      error: "invalidEndpoint",
+    });
+  });
+
+  it("flags non-loopback plain HTTP URLs as insecure for custom headers", () => {
+    expect(isInsecureHttpUrl("http://example.com/hook")).toBe(true);
+    expect(isInsecureHttpUrl("https://example.com/hook")).toBe(false);
+    expect(isInsecureHttpUrl("http://127.0.0.1:8080/hook")).toBe(false);
+    expect(isInsecureHttpUrl("http://localhost:3000/hook")).toBe(false);
+    expect(isInsecureHttpUrl("http://[::1]:3000/hook")).toBe(false);
+    expect(isInsecureHttpUrl("not-a-url")).toBe(false);
   });
 });

@@ -7,35 +7,53 @@ const captures = new Map();
 let loaded;
 let writes = Promise.resolve();
 
+function deleteEntry(entries, key) {
+  const entry = entries.get(key);
+  if (entry?.timer) clearTimeout(entry.timer);
+  entries.delete(key);
+}
+
 function prune(entries, limit) {
-  for (const [key, entry] of entries) if (entry.expiresAt <= Date.now()) entries.delete(key);
-  while (entries.size > limit) entries.delete(entries.keys().next().value);
+  const now = Date.now();
+  for (const [key, entry] of entries) {
+    if (entry.expiresAt <= now) deleteEntry(entries, key);
+  }
+  while (entries.size > limit) deleteEntry(entries, entries.keys().next().value);
+}
+
+async function readRecentFromSession() {
+  try {
+    const data = await chrome.storage.session.get(RECENT_SENDS_KEY);
+    const list =
+      /** @type {Array<{fingerprint: string, result: Record<string, any>, expiresAt: number}>} */ (
+        data[RECENT_SENDS_KEY] || []
+      );
+    for (const entry of list) {
+      if (entry.result.state === "sending") {
+        entry.result = {
+          ...entry.result,
+          ok: false,
+          state: "unknown",
+          error: "requestUnconfirmed",
+        };
+      }
+      recent.set(entry.fingerprint, entry);
+    }
+    prune(recent, 50);
+  } catch (error) {
+    loaded = null;
+    throw error;
+  }
 }
 
 async function loadRecent() {
-  if (!loaded)
-    loaded = chrome.storage.session
-      .get(RECENT_SENDS_KEY)
-      .then((data) => {
-        for (const entry of /** @type {Array<{fingerprint: string, result: Record<string, any>, expiresAt: number}>} */ (
-          data[RECENT_SENDS_KEY] || []
-        )) {
-          if (entry.result.state === "sending")
-            entry.result = {
-              ...entry.result,
-              ok: false,
-              state: "unknown",
-              error: "requestUnconfirmed",
-            };
-          recent.set(entry.fingerprint, entry);
-        }
-        prune(recent, 50);
-      })
-      .catch((error) => {
-        loaded = null;
-        throw error;
-      });
+  if (!loaded) loaded = readRecentFromSession();
   await loaded;
+}
+
+export function clearRecentCache() {
+  recent.clear();
+  loaded = null;
 }
 
 export async function requestFingerprint(key) {
@@ -56,7 +74,9 @@ export async function findRecent(fingerprint, windowSeconds) {
 /** Persist pending identity before opted-in sends, so worker restarts cannot silently replay them. */
 export async function rememberSend(fingerprint, result, windowSeconds) {
   await loadRecent();
-  const task = writes.then(async () => {
+  const prev = writes;
+  const task = (async () => {
+    await prev;
     const previous = recent.get(fingerprint);
     recent.delete(fingerprint);
     recent.set(fingerprint, { fingerprint, result, expiresAt: Date.now() + windowSeconds * 1000 });
@@ -70,7 +90,7 @@ export async function rememberSend(fingerprint, result, windowSeconds) {
       }
       throw error;
     }
-  });
+  })();
   writes = task.catch(() => {});
   return task;
 }
@@ -78,13 +98,14 @@ export async function rememberSend(fingerprint, result, windowSeconds) {
 /** Only explicit duplicate protection retains a short-lived in-memory capture for Send anyway. */
 export function holdDuplicate(config, context, options) {
   const token = crypto.randomUUID();
+  const timer = setTimeout(() => deleteEntry(captures, token), CAPTURE_LIFETIME);
   captures.set(token, {
     config: structuredClone(config),
     context: structuredClone(context),
     options: structuredClone(options),
     expiresAt: Date.now() + CAPTURE_LIFETIME,
+    timer,
   });
-  setTimeout(() => captures.delete(token), CAPTURE_LIFETIME);
   prune(captures, 20);
   return token;
 }
@@ -105,6 +126,6 @@ export function getDuplicateCapture(token) {
 export function takeDuplicateCapture(token) {
   prune(captures, 20);
   const capture = captures.get(token);
-  captures.delete(token);
+  deleteEntry(captures, token);
   return capture;
 }

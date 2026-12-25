@@ -184,6 +184,15 @@ describe("matchRule", () => {
       const rule = { field: "url", operator: "contains", value: "" };
       expect(matchRule(rule, page)).toBe(false);
     });
+
+    it("refuses inherited prototype fields and overly long regex patterns", () => {
+      expect(matchRule({ field: "toString", operator: "contains", value: "func" }, page)).toBe(
+        false,
+      );
+      expect(matchRule({ field: "url", operator: "matches", value: "a".repeat(501) }, page)).toBe(
+        false,
+      );
+    });
   });
 });
 

@@ -112,6 +112,18 @@ describe("bounded optional response reading", () => {
     expect(cancel).toHaveBeenCalledOnce();
   });
 
+  it("does not mark an exact 8 KiB EOF response as truncated", async () => {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(RESPONSE_LIMIT).fill(66));
+        controller.close();
+      },
+    });
+    const result = await readReceipt(new Response(stream));
+    expect(result.text).toBe("B".repeat(RESPONSE_LIMIT));
+    expect(result.note).toBeUndefined();
+  });
+
   it("handles many chunks without retaining more than the limit", async () => {
     const stream = new ReadableStream({
       start(controller) {
@@ -232,6 +244,7 @@ describe("bounded optional response reading", () => {
       { source: "context", tab: { id: 1, url: "https://example.com" } },
     );
     expect(session.hookyLastResult.receipt.text).toBe("private receipt");
+    expect(session["hookyResult:1"].receipt).toBeUndefined();
     expect(result.status).toBe(202);
     expect(JSON.stringify(chrome.scripting.executeScript.mock.calls)).not.toContain(
       "private receipt",

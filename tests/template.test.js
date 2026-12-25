@@ -89,4 +89,10 @@ describe("resolveTemplate", () => {
     };
     expect(resolveTemplate("{{page.selection}}", ctx)).toBe("");
   });
+
+  it("refuses prototype-chain properties", () => {
+    expect(resolveTemplate("{{page.toString}}", context)).toBe("");
+    expect(resolveTemplate("{{constructor}}", context)).toBe("");
+    expect(resolveTemplate("{{page.__proto__.valueOf}}", context)).toBe("");
+  });
 });

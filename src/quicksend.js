@@ -25,6 +25,11 @@ export async function handleQuickSend(tab) {
   }
 
   const rules = store.quickSendRules || [];
+  if (!rules.some((rule) => rule.enabled)) {
+    await openPanel();
+    return;
+  }
+
   const context = await getPageContext(tab);
   const page = context.page || {};
 

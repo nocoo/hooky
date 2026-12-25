@@ -386,7 +386,8 @@ describe("handleQuickSend", () => {
     const tab = { id: 1, url: "https://github.com/nocoo/hooky", title: "Hooky" };
     await handleQuickSend(tab);
 
-    // Rule is disabled, no match → open popup
+    // Rule is disabled, no match → open popup without injecting page script
+    expect(getPageContext).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(chrome.action.openPopup).toHaveBeenCalled();
   });

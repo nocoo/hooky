@@ -6,17 +6,31 @@ const onMessageListeners = [];
 const onChangedListeners = [];
 const onClickedListeners = [];
 const onMenuClickedListeners = [];
+const onInstalledListeners = [];
+const onStartupListeners = [];
+const onPermAddedListeners = [];
+const onTabRemovedListeners = [];
 
 beforeEach(() => {
   onMessageListeners.length = 0;
   onChangedListeners.length = 0;
   onClickedListeners.length = 0;
   onMenuClickedListeners.length = 0;
+  onInstalledListeners.length = 0;
+  onStartupListeners.length = 0;
+  onPermAddedListeners.length = 0;
+  onTabRemovedListeners.length = 0;
 
   global.chrome = {
     runtime: {
       onMessage: {
         addListener: vi.fn((fn) => onMessageListeners.push(fn)),
+      },
+      onInstalled: {
+        addListener: vi.fn((fn) => onInstalledListeners.push(fn)),
+      },
+      onStartup: {
+        addListener: vi.fn((fn) => onStartupListeners.push(fn)),
       },
     },
     storage: {
@@ -42,6 +56,19 @@ beforeEach(() => {
       },
       removeAll: vi.fn().mockResolvedValue(),
       create: vi.fn(),
+    },
+    permissions: {
+      contains: vi.fn().mockResolvedValue(false),
+      request: vi.fn().mockResolvedValue(false),
+      onAdded: {
+        addListener: vi.fn((fn) => onPermAddedListeners.push(fn)),
+      },
+    },
+    tabs: {
+      create: vi.fn().mockResolvedValue(),
+      onRemoved: {
+        addListener: vi.fn((fn) => onTabRemovedListeners.push(fn)),
+      },
     },
   };
   addFeedbackChrome(global.chrome);
@@ -144,19 +171,32 @@ describe("background.js", () => {
     await vi.waitFor(() => expect(chrome.tabs.create).toHaveBeenCalled());
   });
 
-  it("starts normally if the optional notifications API is unavailable", async () => {
+  it("attaches notification click listener when optional permission is granted at runtime", async () => {
     delete chrome.notifications;
     await loadBackground();
     expect(chrome.runtime.onMessage.addListener).toHaveBeenCalledOnce();
+
+    const addListener = vi.fn();
+    const hasListener = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    chrome.notifications = { onClicked: { addListener, hasListener } };
+    onPermAddedListeners[0]({ permissions: ["notifications"] });
+    onPermAddedListeners[0]({ permissions: ["notifications"] });
+    expect(addListener).toHaveBeenCalledOnce();
   });
 
-  it("responds with an error for a malformed send instead of leaving the popup waiting", async () => {
+  it("cleans up per-tab session result when a tab closes", async () => {
+    await loadBackground();
+    onTabRemovedListeners[0](77);
+    await vi.waitFor(() =>
+      expect(chrome.storage.session.remove).toHaveBeenCalledWith("hookyResult:77"),
+    );
+  });
+
+  it("rejects OPEN_PANEL from foreign senders", async () => {
     await loadBackground();
     const respond = vi.fn();
-    onMessageListeners[0]({ type: "EXECUTE_WEBHOOK" }, popupSender(), respond);
-    await vi.waitFor(() =>
-      expect(respond).toHaveBeenCalledWith({ ok: false, state: "failed", error: "requestFailed" }),
-    );
+    expect(onMessageListeners[0]({ type: "OPEN_PANEL" }, { id: "foreign" }, respond)).toBe(false);
+    expect(respond).toHaveBeenCalledWith({ ok: false });
   });
 
   it("reports when neither result-panel surface can be opened", async () => {
@@ -164,7 +204,7 @@ describe("background.js", () => {
     chrome.tabs.create.mockRejectedValue(new Error("browser closing"));
     await loadBackground();
     const respond = vi.fn();
-    onMessageListeners[0]({ type: "OPEN_PANEL" }, {}, respond);
+    onMessageListeners[0]({ type: "OPEN_PANEL" }, { id: chrome.runtime.id }, respond);
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: false }));
   });
 
@@ -184,28 +224,48 @@ describe("background.js", () => {
 
   it("handles a failed menu refresh after a settings change", async () => {
     await loadBackground();
-    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalled());
     chrome.contextMenus.removeAll.mockRejectedValue(new Error("browser closing"));
     onChangedListeners[0]({ hooky: { newValue: { templates: [] } } }, "local");
-    await Promise.resolve();
-    expect(chrome.contextMenus.removeAll).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalledTimes(1));
   });
+
   it("opens the result panel from a page toast without executing a webhook", async () => {
     chrome.action.openPopup.mockResolvedValue();
     await loadBackground();
     const respond = vi.fn();
-    expect(onMessageListeners[0]({ type: "OPEN_PANEL", showResult: true }, {}, respond)).toBe(true);
+    expect(
+      onMessageListeners[0](
+        { type: "OPEN_PANEL", showResult: true },
+        { id: chrome.runtime.id },
+        respond,
+      ),
+    ).toBe(true);
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
     expect(chrome.action.setPopup).toHaveBeenCalledWith({
       popup: "src/popup/popup.html?view=last",
     });
   });
 
-  it("does not rebuild menus for session result writes", async () => {
+  it("does not rebuild menus for session result writes and clears recent cache on session clear", async () => {
     await loadBackground();
-    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalled());
     chrome.contextMenus.removeAll.mockClear();
-    onChangedListeners[0]({ hooky: { newValue: { templates: [] } } }, "session");
+    onChangedListeners[0]({ hookyRecentSends: { oldValue: [{}], newValue: undefined } }, "session");
+    expect(chrome.contextMenus.removeAll).not.toHaveBeenCalled();
+  });
+
+  it("skips menu rebuild when only non-menu store fields change", async () => {
+    await loadBackground();
+    const templates = [{ id: "a", name: "A", url: "https://a.com" }];
+    onChangedListeners[0](
+      {
+        hooky: {
+          oldValue: { templates, theme: "light" },
+          newValue: { templates, theme: "dark" },
+        },
+      },
+      "local",
+    );
+    await Promise.resolve();
     expect(chrome.contextMenus.removeAll).not.toHaveBeenCalled();
   });
   it("should register chrome.runtime.onMessage listener", async () => {
@@ -232,7 +292,7 @@ describe("background.js", () => {
     expect(onMenuClickedListeners).toHaveLength(1);
   });
 
-  it("should build context menus on startup", async () => {
+  it("should build context menus on install and browser startup, not on every worker wake", async () => {
     chrome.storage.local.get.mockResolvedValue({
       hooky: {
         templates: [{ id: "t1", name: "Test", url: "https://x.com" }],
@@ -240,8 +300,22 @@ describe("background.js", () => {
     });
     await loadBackground();
 
+    expect(chrome.contextMenus.removeAll).not.toHaveBeenCalled();
+    onInstalledListeners[0]();
+    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalledTimes(1));
     expect(chrome.storage.local.get).toHaveBeenCalledWith("hooky");
-    expect(chrome.contextMenus.removeAll).toHaveBeenCalled();
+
+    onStartupListeners[0]();
+    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalledTimes(2));
+  });
+
+  it("responds with an error for a malformed send instead of leaving the popup waiting", async () => {
+    await loadBackground();
+    const respond = vi.fn();
+    onMessageListeners[0]({ type: "EXECUTE_WEBHOOK" }, popupSender(), respond);
+    await vi.waitFor(() =>
+      expect(respond).toHaveBeenCalledWith({ ok: false, state: "failed", error: "requestFailed" }),
+    );
   });
 
   it("should not call setPopup on startup (popup always disabled)", async () => {
@@ -322,7 +396,7 @@ describe("background.js", () => {
       "local",
     );
 
-    expect(chrome.contextMenus.removeAll).toHaveBeenCalled();
+    await vi.waitFor(() => expect(chrome.contextMenus.removeAll).toHaveBeenCalled());
   });
 
   it("should not call setPopup on storage changes (popup always disabled)", async () => {

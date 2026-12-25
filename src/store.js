@@ -261,4 +261,5 @@ export async function migrateFromLegacy() {
   store.templates.push(tpl);
   store.activeTemplateId = tpl.id;
   await saveStore(store);
+  await chrome.storage.local.remove?.("webhook");
 }

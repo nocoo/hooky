@@ -9,61 +9,90 @@ const STORE_KEY = "hooky";
 /** @type {["page", "selection", "link", "image"]} */
 const CONTEXTS = ["page", "selection", "link", "image"];
 
+let menuQueue = Promise.resolve();
+
+function createMenuItem(properties) {
+  chrome.contextMenus.create(properties, () => {
+    void chrome.runtime?.lastError;
+  });
+}
+
+/**
+ * Stable signature for template fields that affect context menu structure.
+ *
+ * @param {Array<{id: string, name?: string, url?: string}> | undefined} templates
+ * @returns {string}
+ */
+export function menuSignature(templates) {
+  const items = (templates || [])
+    .filter((tpl) => tpl?.url?.trim())
+    .map((tpl) => [tpl.id, tpl.name || ""]);
+  return JSON.stringify(items);
+}
+
 /**
  * Build (or rebuild) the right-click context menu tree.
  *
- * Creates a parent "Hooky" item with one child per template.
- * Clears all existing menus first so this is safe to call repeatedly.
+ * Serializes concurrent rebuilds to prevent duplicate-id races across SW wakes
+ * and storage updates. Templates without a URL are omitted from page menus.
  *
- * @param {Array<{id: string, name: string}>} templates
+ * @param {Array<{id: string, name: string, url?: string}>} templates
  */
-export async function buildContextMenus(templates) {
-  await chrome.contextMenus.removeAll();
+export function buildContextMenus(templates) {
+  const prev = menuQueue;
+  const task = (async () => {
+    await prev;
+    await chrome.contextMenus.removeAll();
 
-  chrome.contextMenus.create({
-    id: "hooky-open-panel",
-    title: t("openSendPanel"),
-    contexts: ["action"],
-  });
-  chrome.contextMenus.create({
-    id: "hooky-view-result",
-    title: t("viewLastResult"),
-    contexts: ["action"],
-  });
-  if (!templates || templates.length === 0) return;
+    createMenuItem({
+      id: "hooky-open-panel",
+      title: t("openSendPanel"),
+      contexts: ["action"],
+    });
+    createMenuItem({
+      id: "hooky-view-result",
+      title: t("viewLastResult"),
+      contexts: ["action"],
+    });
 
-  chrome.contextMenus.create({
-    id: PARENT_ID,
-    title: "Hooky",
-    contexts: CONTEXTS,
-  });
+    const validTemplates = (templates || []).filter((tpl) => tpl?.url?.trim());
+    if (validTemplates.length === 0) return;
 
-  for (const tpl of templates) {
-    chrome.contextMenus.create({
-      id: `${PREFIX}${tpl.id}`,
-      parentId: PARENT_ID,
-      title: tpl.name || "Untitled",
+    createMenuItem({
+      id: PARENT_ID,
+      title: "Hooky",
       contexts: CONTEXTS,
     });
-  }
-  chrome.contextMenus.create({
-    id: "hooky-menu-divider",
-    parentId: PARENT_ID,
-    type: "separator",
-    contexts: CONTEXTS,
-  });
-  chrome.contextMenus.create({
-    id: "hooky-menu-panel",
-    parentId: PARENT_ID,
-    title: t("openSendPanel"),
-    contexts: CONTEXTS,
-  });
-  chrome.contextMenus.create({
-    id: "hooky-menu-result",
-    parentId: PARENT_ID,
-    title: t("viewLastResult"),
-    contexts: CONTEXTS,
-  });
+
+    for (const tpl of validTemplates) {
+      createMenuItem({
+        id: `${PREFIX}${tpl.id}`,
+        parentId: PARENT_ID,
+        title: tpl.name || "Untitled",
+        contexts: CONTEXTS,
+      });
+    }
+    createMenuItem({
+      id: "hooky-menu-divider",
+      parentId: PARENT_ID,
+      type: "separator",
+      contexts: CONTEXTS,
+    });
+    createMenuItem({
+      id: "hooky-menu-panel",
+      parentId: PARENT_ID,
+      title: t("openSendPanel"),
+      contexts: CONTEXTS,
+    });
+    createMenuItem({
+      id: "hooky-menu-result",
+      parentId: PARENT_ID,
+      title: t("viewLastResult"),
+      contexts: CONTEXTS,
+    });
+  })();
+  menuQueue = task.catch(() => {});
+  return task;
 }
 
 /**
@@ -99,8 +128,12 @@ export async function handleContextMenuClick(info, tab) {
   const store = /** @type {import("./store.js").HookyStore | undefined} */ (data[STORE_KEY]);
   if (!store?.templates) return;
 
-  const config = store.templates.find((t) => t.id === templateId);
-  if (!config?.url) return;
+  const config = store.templates.find((tpl) => tpl.id === templateId);
+  if (!config) return;
+  if (!config.url?.trim()) {
+    await sendWebhook(config, { page: {} }, { tab, source: "context" });
+    return;
+  }
 
   const context = await getPageContext(tab, config);
   if (typeof info.selectionText === "string") context.page.selection = info.selectionText;

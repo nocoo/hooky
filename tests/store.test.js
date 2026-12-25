@@ -38,6 +38,10 @@ describe("store", () => {
             Object.assign(storage, data);
             return Promise.resolve();
           }),
+          remove: vi.fn((keys) => {
+            for (const k of Array.isArray(keys) ? keys : [keys]) delete storage[k];
+            return Promise.resolve();
+          }),
         },
       },
     };
@@ -392,6 +396,7 @@ describe("store", () => {
       expect(store.templates[0].method).toBe("POST");
       expect(store.templates[0].params).toEqual([{ key: "x", value: "y" }]);
       expect(store.activeTemplateId).toBe(store.templates[0].id);
+      expect(storage.webhook).toBeUndefined();
     });
 
     it("should not migrate if templates already exist", async () => {

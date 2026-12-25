@@ -96,15 +96,23 @@ export async function readReceipt(response) {
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error("responseUnavailable")), RESPONSE_TIMEOUT);
   });
+  let truncated = false;
   try {
     while (size < RESPONSE_LIMIT) {
       const { done, value } = await Promise.race([reader.read(), timeout]);
       if (done) break;
-      const bytes = value.subarray(0, RESPONSE_LIMIT - size);
+      const remaining = RESPONSE_LIMIT - size;
+      if (value.byteLength > remaining) truncated = true;
+      const bytes = value.subarray(0, remaining);
       buffer.set(bytes, size);
       size += bytes.length;
     }
-    if (size === RESPONSE_LIMIT) note = "responseTruncated";
+    while (size === RESPONSE_LIMIT && !truncated) {
+      const { done, value } = await Promise.race([reader.read(), timeout]);
+      if (done) break;
+      if (value?.byteLength > 0) truncated = true;
+    }
+    if (truncated) note = "responseTruncated";
   } catch {
     note = "responseUnavailable";
   } finally {

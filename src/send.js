@@ -60,67 +60,81 @@ export function sendWebhook(
       error: error.message,
       finishedAt: Date.now(),
     };
-    return publishResult(result, { ...surface, start: true }).then(() => result);
+    return (async () => {
+      await publishResult(result, { ...surface, start: true });
+      return result;
+    })();
   }
   if (inFlight.has(key)) {
     const pending = inFlight.get(key);
     if (pending.record.tabId === record.tabId) return pending.task;
     const observed = { tabId: record.tabId, source, lastActionAt: record.startedAt };
     const feedback = publishResult({ ...pending.record, ...observed }, { ...surface, start: true });
-    return pending.task.then(async (result) => {
+    return (async () => {
+      const result = await pending.task;
       await feedback;
       const mirrored = { ...result, ...observed };
       await publishResult(mirrored, { ...surface, start: true });
       return mirrored;
-    });
+    })();
   }
 
   const task = (async () => {
-    const duplicateWindow =
-      Number.isInteger(config.duplicateWindow) && config.duplicateWindow > 0
-        ? Math.min(config.duplicateWindow, 300)
-        : 0;
-    let fingerprint;
-    if (duplicateWindow) {
-      try {
-        fingerprint = await requestFingerprint(key);
-        const previous = await findRecent(fingerprint, duplicateWindow);
-        if (previous && !force) {
-          const duplicateToken = holdDuplicate(config, context, { tab, source, resolved });
+    try {
+      const duplicateWindow =
+        Number.isInteger(config.duplicateWindow) && config.duplicateWindow > 0
+          ? Math.min(config.duplicateWindow, 300)
+          : 0;
+      let fingerprint;
+      if (duplicateWindow) {
+        try {
+          fingerprint = await requestFingerprint(key);
+          const previous = await findRecent(fingerprint, duplicateWindow);
+          if (previous && !force) {
+            const duplicateToken = holdDuplicate(config, context, { tab, source, resolved });
+            const result = {
+              ...previous,
+              tabId: record.tabId,
+              source,
+              lastActionAt: record.startedAt,
+              duplicateToken,
+            };
+            await publishResult(result, { ...surface, start: true });
+            return result;
+          }
+          await rememberSend(fingerprint, record, duplicateWindow);
+        } catch {
           const result = {
-            ...previous,
-            tabId: record.tabId,
-            source,
-            lastActionAt: record.startedAt,
-            duplicateToken,
+            ...record,
+            ok: false,
+            state: "failed",
+            error: "duplicateCheckFailed",
+            finishedAt: Date.now(),
           };
           await publishResult(result, { ...surface, start: true });
           return result;
         }
-        await rememberSend(fingerprint, record, duplicateWindow);
-      } catch {
-        const result = {
-          ...record,
-          ok: false,
-          state: "failed",
-          error: "duplicateCheckFailed",
-          finishedAt: Date.now(),
-        };
-        await publishResult(result, { ...surface, start: true });
-        return result;
       }
+      const feedback = publishResult(record, { ...surface, start: true });
+      const result = {
+        ...record,
+        ...(await executeRequest(request, config.response)),
+        finishedAt: Date.now(),
+      };
+      if (fingerprint) {
+        try {
+          await rememberSend(fingerprint, result, duplicateWindow);
+        } catch {
+          /* Preserve HTTP outcome if session write fails. */
+        }
+      }
+      await feedback;
+      await publishResult(result, surface);
+      return result;
+    } finally {
+      inFlight.delete(key);
     }
-    const feedback = publishResult(record, { ...surface, start: true });
-    const result = {
-      ...record,
-      ...(await executeRequest(request, config.response)),
-      finishedAt: Date.now(),
-    };
-    if (fingerprint) await rememberSend(fingerprint, result, duplicateWindow).catch(() => {});
-    await feedback;
-    await publishResult(result, surface);
-    return result;
-  })().finally(() => inFlight.delete(key));
+  })();
   inFlight.set(key, { task, record });
   return task;
 }

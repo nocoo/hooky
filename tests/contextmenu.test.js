@@ -52,6 +52,7 @@ describe("buildContextMenus", () => {
         title: "Hooky",
         contexts: ["page", "selection", "link", "image"],
       }),
+      expect.any(Function),
     );
 
     // Child menus
@@ -62,6 +63,7 @@ describe("buildContextMenus", () => {
         title: "Slack",
         contexts: ["page", "selection", "link", "image"],
       }),
+      expect.any(Function),
     );
 
     expect(createMock).toHaveBeenCalledWith(
@@ -71,10 +73,19 @@ describe("buildContextMenus", () => {
         title: "Discord",
         contexts: ["page", "selection", "link", "image"],
       }),
+      expect.any(Function),
     );
+
+    // Verify lastError callback is safe when invoked
+    createMock.mock.calls[0][1]();
 
     // Two action entries, parent, two templates and three panel entries.
     expect(createMock).toHaveBeenCalledTimes(8);
+  });
+
+  it("omits templates without a URL from page menus", async () => {
+    await buildContextMenus([{ id: "t1", name: "Blank", url: "   ", method: "POST", params: [] }]);
+    expect(createMock).toHaveBeenCalledTimes(2);
   });
 
   it("should use default name when template name is empty", async () => {
@@ -87,6 +98,7 @@ describe("buildContextMenus", () => {
         id: "hooky-t1",
         title: "Untitled",
       }),
+      expect.any(Function),
     );
   });
 });
@@ -265,7 +277,7 @@ describe("handleContextMenuClick", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("should do nothing when template has no url", async () => {
+  it("reports invalidEndpoint feedback without fetching when template has no url", async () => {
     const templates = [{ id: "t1", name: "Empty", url: "", method: "POST", params: [] }];
     storageMock.local.get.mockResolvedValue({
       hooky: { templates, activeTemplateId: "t1", theme: "system" },
@@ -277,6 +289,7 @@ describe("handleContextMenuClick", () => {
     await handleContextMenuClick(info, tab);
 
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(chrome.action.setBadgeText).toHaveBeenCalledWith(expect.objectContaining({ text: "✗" }));
   });
 
   it("should resolve template variables from page context", async () => {
