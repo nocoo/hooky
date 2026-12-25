@@ -4,7 +4,7 @@ import { loadStore, setActiveTemplateId } from "../store.js";
 import { applyTheme } from "../theme.js";
 import { getPageContext } from "../pagecontext.js";
 import { LAST_RESULT_KEY, readLastResult, resultMessage } from "../feedback.js";
-import { previewRequest } from "../webhook.js";
+import { prepareWebhook, previewRequest } from "../webhook.js";
 
 const noConfigEl = document.getElementById("no-config");
 const webhookPanel = document.getElementById("webhook-panel");
@@ -14,25 +14,47 @@ const templateSelect = /** @type {HTMLSelectElement} */ (
 const methodBadge = document.getElementById("method-badge");
 const urlDisplay = document.getElementById("url-display");
 const paramsPreview = document.getElementById("params-preview");
+const previewDetails = /** @type {HTMLDetailsElement} */ (
+  document.getElementById("popup-preview-details")
+);
+const previewCode = document.getElementById("popup-request-preview");
 const sendBtn = /** @type {HTMLButtonElement} */ (document.getElementById("send-btn"));
 const sendLabel = document.getElementById("send-label");
 const settingsBtn = document.getElementById("settings-btn");
 const goSettingsBtn = document.getElementById("go-settings");
+const retryLoadBtn = document.getElementById("retry-load");
 const toastEl = document.getElementById("toast");
 const sendAnywayBtn = /** @type {HTMLButtonElement} */ (document.getElementById("send-anyway"));
+const backToCaptureBtn = document.getElementById("back-to-capture");
 const container = /** @type {HTMLElement} */ (document.querySelector(".container"));
 const validationError = document.getElementById("validation-error");
+const validationMessage = document.getElementById("validation-message");
 const editTemplateBtn = document.getElementById("edit-template");
+const srPolite = document.getElementById("sr-polite");
+const srAssertive = document.getElementById("sr-assertive");
 const showResult = new URLSearchParams(location.search).get("view") === "last";
 
 let currentTemplate = null;
 let pageContext = null;
 let currentTab = null;
 let toastTimer;
+let previewTimer;
+let previewDirty = false;
 let duplicateToken = null;
 let lastRenderedAt = 0;
 let sending = false;
 let duplicateOpen = false;
+let lastValidationText = "";
+
+function announce(message, urgent = false) {
+  const region = urgent ? srAssertive : srPolite;
+  if (!region) return;
+  region.textContent = "";
+  if (!message) return;
+  requestAnimationFrame(() => {
+    region.textContent = message;
+  });
+}
 
 function renderActions() {
   const view = container.dataset.view;
@@ -43,14 +65,14 @@ function renderActions() {
   sendBtn.setAttribute("aria-busy", String(sending));
   sendLabel.textContent = t(sending ? "sending" : "send");
   goSettingsBtn.hidden = view !== "empty" || repeat || sending;
-  document.getElementById("retry-load").hidden = view !== "error";
+  retryLoadBtn.hidden = view !== "error";
   editTemplateBtn.hidden = !ready || repeat || sending || validationError.hidden;
   sendAnywayBtn.hidden = !repeat || sending;
-  document.getElementById("back-to-capture").hidden = !repeat || sending;
+  backToCaptureBtn.hidden = !repeat || sending;
   document.getElementById("pending-help").hidden = !sending;
   document.getElementById("duplicate-actions").hidden = !repeat || sending;
-  noConfigEl.style.display = view === "empty" && !repeat ? "block" : "none";
-  webhookPanel.style.display = view === "ready" && !repeat ? "block" : "none";
+  noConfigEl.hidden = !(view === "empty" && !repeat);
+  webhookPanel.hidden = !(view === "ready" && !repeat);
   settingsBtn.hidden = view !== "ready";
 }
 
@@ -65,6 +87,8 @@ function showLoadError() {
   currentTemplate = null;
   sendBtn.hidden = true;
   showView("error");
+  announce(t("popupLoadErrorTitle"), true);
+  retryLoadBtn.focus();
 }
 
 function setSending(value) {
@@ -77,6 +101,7 @@ function setSending(value) {
     toastEl.classList.remove("visible");
     document.getElementById("last-result").hidden = true;
     /** @type {HTMLDetailsElement} */ (document.getElementById("result-details")).open = false;
+    announce(t("sending"));
   }
   renderActions();
 }
@@ -84,10 +109,22 @@ function setSending(value) {
 function showToast(message, type = "success") {
   document.getElementById("toast-message").textContent = message;
   toastEl.className = `toast ${type} visible`;
-  toastEl.setAttribute("role", type === "error" ? "alert" : "status");
-  toastEl.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+  announce(message, type === "error");
   clearTimeout(toastTimer);
   if (type === "success") toastTimer = setTimeout(() => toastEl.classList.remove("visible"), 8000);
+}
+
+async function loadDuplicatePreview(token) {
+  let capture;
+  try {
+    capture = await chrome.runtime.sendMessage({ type: "GET_DUPLICATE_CAPTURE", token });
+  } catch {
+    capture = null;
+  }
+  if (duplicateToken !== token) return;
+  document.getElementById("duplicate-preview").textContent =
+    capture?.preview || t("captureExpired");
+  sendAnywayBtn.disabled = !capture?.preview;
 }
 
 function renderLastResult(result) {
@@ -99,17 +136,20 @@ function renderLastResult(result) {
   resultEl.hidden = false;
   resultEl.dataset.state = result.state;
   document.getElementById("last-result-name").textContent = result.name;
-  document.getElementById("last-result-time").textContent = new Date(
-    result.startedAt,
-  ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const timeEl = /** @type {HTMLTimeElement} */ (document.getElementById("last-result-time"));
+  const startedDate = new Date(result.startedAt);
+  timeEl.dateTime = startedDate.toISOString();
+  timeEl.textContent = startedDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const status = document.getElementById("last-result-status");
-  status.textContent = resultMessage(result);
+  const statusText = resultMessage(result);
+  status.textContent = statusText;
   const warning =
     result.state === "unknown" ||
     !!result.duplicateToken ||
     (result.state === "success" && result.status === 202);
   status.className = result.state === "failed" && !warning ? "error" : "";
   resultEl.dataset.tone = warning ? "warning" : result.state;
+  announce(statusText, result.state === "failed" || result.state === "unknown");
   const help = document.getElementById("result-help");
   const authorizationFailed = result.state === "failed" && [401, 403].includes(result.status);
   help.hidden = result.state !== "failed" || !!result.error || !!result.duplicateToken;
@@ -129,15 +169,16 @@ function renderLastResult(result) {
     ? t(result.receipt.fieldNote)
     : "";
   const fields = document.getElementById("response-fields-summary");
-  fields.replaceChildren();
+  const nodes = [];
   for (const key of ["receiptId", "message"]) {
     if (result.receipt?.[key] === undefined) continue;
     const label = document.createElement("dt");
     label.textContent = t(key === "receiptId" ? "receiptId" : "receiptMessage");
     const value = document.createElement("dd");
     value.textContent = result.receipt[key];
-    fields.append(label, value);
+    nodes.push(label, value);
   }
+  fields.replaceChildren(...nodes);
   const token = result.duplicateToken || null;
   if (duplicateToken === token) {
     renderActions();
@@ -148,16 +189,7 @@ function renderLastResult(result) {
   renderActions();
   sendAnywayBtn.disabled = true;
   document.getElementById("duplicate-preview").textContent = "";
-  if (!token) return;
-  chrome.runtime
-    .sendMessage({ type: "GET_DUPLICATE_CAPTURE", token })
-    .catch(() => null)
-    .then((capture) => {
-      if (duplicateToken !== token) return;
-      document.getElementById("duplicate-preview").textContent =
-        capture?.preview || t("captureExpired");
-      sendAnywayBtn.disabled = !capture?.preview;
-    });
+  if (token) void loadDuplicatePreview(token);
 }
 
 function showSendResult(result) {
@@ -176,8 +208,12 @@ function showSendResult(result) {
   }
 }
 
-function openSettings() {
-  chrome.runtime.openOptionsPage();
+async function openSettings() {
+  try {
+    await chrome.runtime.openOptionsPage();
+  } catch {
+    showToast(t("requestFailed"), "error");
+  }
 }
 
 async function getPopupPageContext(config) {
@@ -187,31 +223,34 @@ async function getPopupPageContext(config) {
 }
 
 function renderParams(params, context) {
-  paramsPreview.innerHTML = "";
+  const nodes = [];
+  let index = 0;
 
   for (const param of params || []) {
     if (!param.key) continue;
+    const inputId = `param-val-${index++}`;
 
     const item = document.createElement("div");
     item.className = "param-item";
 
-    const keyLabel = document.createElement("span");
+    const keyLabel = document.createElement("label");
     keyLabel.className = "param-key";
+    keyLabel.htmlFor = inputId;
     keyLabel.textContent = param.key;
 
     const resolved = resolveTemplate(param.value, { ...context, send: { id: "{{send.id}}" } });
     const valueInput = document.createElement("textarea");
+    valueInput.id = inputId;
     valueInput.rows = 1;
     valueInput.value = resolved;
-    valueInput.setAttribute("aria-label", param.key);
     valueInput.dataset.originalTemplate = param.value;
     valueInput.dataset.originalValue = resolved;
 
-    item.appendChild(keyLabel);
-    item.appendChild(valueInput);
-    paramsPreview.appendChild(item);
+    item.append(keyLabel, valueInput);
+    nodes.push(item);
   }
-  document.getElementById("params-section").hidden = !paramsPreview.childElementCount;
+  paramsPreview.replaceChildren(...nodes);
+  document.getElementById("params-section").hidden = nodes.length === 0;
 }
 
 function showTemplate(tpl) {
@@ -226,7 +265,7 @@ function showTemplate(tpl) {
   urlDisplay.title = tpl.url;
 
   renderParams(tpl.params, pageContext);
-  updateRequestPreview();
+  validateAndSyncPreview(true);
 }
 
 function getResolvedParams() {
@@ -242,18 +281,55 @@ function getResolvedParams() {
   return params;
 }
 
-function updateRequestPreview() {
-  validationError.hidden = true;
+function setValidationState(errorText) {
+  if (errorText === lastValidationText) return;
+  lastValidationText = errorText;
+  validationMessage.textContent = errorText;
+  validationError.hidden = !errorText;
+  if (errorText) announce(`${t("popupReviewTemplate")}: ${errorText}`, true);
+}
+
+function renderPreviewNow() {
+  if (!currentTemplate || !pageContext) return;
+  previewDirty = false;
   try {
-    document.getElementById("popup-request-preview").textContent = previewRequest(
+    previewCode.textContent = previewRequest(
       { ...currentTemplate, params: getResolvedParams() },
       { ...pageContext, send: { id: "{{send.id}}" } },
       true,
     );
+    setValidationState("");
   } catch (error) {
-    document.getElementById("popup-request-preview").textContent = t(error.message);
-    document.getElementById("validation-message").textContent = t(error.message);
-    validationError.hidden = false;
+    const message = t(error.message);
+    previewCode.textContent = message;
+    setValidationState(message);
+  }
+  renderActions();
+}
+
+function validateAndSyncPreview(immediate = false) {
+  if (!currentTemplate || !pageContext) return;
+  clearTimeout(previewTimer);
+  if (immediate || previewDetails.open) {
+    if (immediate) {
+      renderPreviewNow();
+    } else {
+      previewDirty = true;
+      previewTimer = setTimeout(renderPreviewNow, 120);
+    }
+    return;
+  }
+  // Preview is collapsed: validate endpoint/method/headers cheaply without formatting large bodies.
+  previewDirty = true;
+  try {
+    prepareWebhook(
+      { ...currentTemplate, params: [] },
+      { ...pageContext, send: { id: "{{send.id}}" } },
+      true,
+    );
+    setValidationState("");
+  } catch (error) {
+    setValidationState(t(error.message));
   }
   renderActions();
 }
@@ -287,6 +363,10 @@ async function sendWebhook() {
     showToast(t("requestUnconfirmed"), "error");
   } finally {
     setSending(false);
+    if (document.activeElement === document.body) {
+      if (!sendBtn.hidden) sendBtn.focus();
+      else if (!sendAnywayBtn.hidden && !sendAnywayBtn.disabled) sendAnywayBtn.focus();
+    }
   }
 }
 
@@ -304,14 +384,14 @@ async function init() {
     return;
   }
 
-  // Build template dropdown
-  templateSelect.innerHTML = "";
-  for (const tpl of store.templates) {
+  // Build template dropdown in a single DOM batch
+  const options = store.templates.map((tpl) => {
     const option = document.createElement("option");
     option.value = tpl.id;
     option.textContent = tpl.name || t("defaultTemplateName");
-    templateSelect.appendChild(option);
-  }
+    return option;
+  });
+  templateSelect.replaceChildren(...options);
 
   // Select active template
   const activeId = store.activeTemplateId || store.templates[0].id;
@@ -345,19 +425,34 @@ templateSelect.addEventListener("change", async () => {
     showLoadError();
   } finally {
     templateSelect.disabled = false;
+    if (container.dataset.view === "ready") templateSelect.focus();
   }
 });
 
-settingsBtn.addEventListener("click", openSettings);
-goSettingsBtn.addEventListener("click", openSettings);
-editTemplateBtn.addEventListener("click", openSettings);
-document.getElementById("result-settings").addEventListener("click", openSettings);
-document.getElementById("retry-load").addEventListener("click", () => init().catch(showLoadError));
-document.getElementById("back-to-capture").addEventListener("click", () => {
+previewDetails.addEventListener("toggle", () => {
+  if (previewDetails.open && previewDirty) renderPreviewNow();
+});
+
+settingsBtn.addEventListener("click", () => void openSettings());
+goSettingsBtn.addEventListener("click", () => void openSettings());
+editTemplateBtn.addEventListener("click", () => void openSettings());
+document.getElementById("result-settings").addEventListener("click", () => void openSettings());
+retryLoadBtn.addEventListener("click", () => {
+  void (async () => {
+    try {
+      await init();
+    } catch {
+      showLoadError();
+    }
+  })();
+});
+backToCaptureBtn.addEventListener("click", () => {
   duplicateOpen = false;
   renderActions();
+  if (!sendBtn.hidden) sendBtn.focus();
+  else templateSelect.focus();
 });
-sendBtn.addEventListener("click", sendWebhook);
+sendBtn.addEventListener("click", () => void sendWebhook());
 sendAnywayBtn.addEventListener("click", async () => {
   if (!duplicateToken || sendAnywayBtn.disabled || sending) return;
   sendAnywayBtn.disabled = true;
@@ -370,15 +465,26 @@ sendAnywayBtn.addEventListener("click", async () => {
     showToast(t("requestUnconfirmed"), "error");
   } finally {
     setSending(false);
+    if (document.activeElement === document.body && !sendBtn.hidden) sendBtn.focus();
   }
 });
 paramsPreview.addEventListener("input", (event) => {
   /** @type {HTMLElement} */ (event.target).dataset.literal = "true";
-  updateRequestPreview();
+  validateAndSyncPreview(false);
 });
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.hooky?.newValue) {
+    const store = /** @type {import("../store.js").HookyStore} */ (changes.hooky.newValue);
+    if (store.theme !== undefined) applyTheme(store.theme || "system");
+  }
   if (showResult && area === "session" && changes[LAST_RESULT_KEY]?.newValue)
     renderLastResult(changes[LAST_RESULT_KEY].newValue);
 });
 
-init().catch(showLoadError);
+void (async () => {
+  try {
+    await init();
+  } catch {
+    showLoadError();
+  }
+})();

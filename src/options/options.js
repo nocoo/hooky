@@ -14,7 +14,7 @@ import {
 } from "../store.js";
 import { applyTheme } from "../theme.js";
 import { matchRule } from "../rules.js";
-import { buildHeaders, previewRequest } from "../webhook.js";
+import { buildHeaders, isInsecureHttpUrl, prepareWebhook, previewRequest } from "../webhook.js";
 import { validateResponseConfig } from "../response.js";
 
 // ─── DOM refs ───
@@ -27,8 +27,10 @@ const notificationSelect = /** @type {HTMLSelectElement} */ (
 
 const editorTitle = document.getElementById("editor-title");
 const editorEmpty = document.getElementById("editor-empty");
-const editorForm = document.getElementById("editor-form");
+const editorForm = /** @type {HTMLFormElement} */ (document.getElementById("editor-form"));
 const ruleEditorForm = document.getElementById("rule-editor-form");
+const ruleForm = /** @type {HTMLFormElement} */ (document.getElementById("rule-form"));
+const ruleTestForm = /** @type {HTMLFormElement} */ (document.getElementById("rule-test-form"));
 const rulesManager = document.getElementById("rules-manager");
 const settingsFormEl = document.getElementById("settings-form");
 const editorActions = document.getElementById("editor-actions");
@@ -38,13 +40,22 @@ const methodSelect = /** @type {HTMLSelectElement} */ (document.getElementById("
 const paramsList = document.getElementById("params-list");
 const addParamBtn = document.getElementById("add-param");
 const headersList = document.getElementById("headers-list");
+const addHeaderBtn = document.getElementById("add-header");
 const showHeaderValues = /** @type {HTMLInputElement} */ (
   document.getElementById("show-header-values")
 );
+const advancedDetails = /** @type {HTMLDetailsElement} */ (
+  document.getElementById("template-advanced")
+);
+const httpHeadersWarning = document.getElementById("http-headers-warning");
 const saveBtn = /** @type {HTMLButtonElement} */ (document.getElementById("save"));
 const statusEl = document.getElementById("status");
 const statusNotice = document.getElementById("settings-feedback");
-const deleteBtn = document.getElementById("delete-template");
+const deleteBtn = /** @type {HTMLButtonElement} */ (document.getElementById("delete-template"));
+const confirmDialog = /** @type {HTMLDialogElement} */ (document.getElementById("confirm-dialog"));
+const confirmMessage = document.getElementById("confirm-dialog-message");
+const srPolite = document.getElementById("sr-polite");
+const srAssertive = document.getElementById("sr-assertive");
 
 // Sidebar lists
 const rulesListEl = document.getElementById("rules-list");
@@ -73,44 +84,120 @@ let statusExpired = false;
 let notificationMode = "off";
 let notificationCheck = 0;
 
+// ─── Helpers ───
+
+function cloneIcon(name) {
+  const tpl = /** @type {HTMLTemplateElement | null} */ (
+    document.getElementById(`tpl-icon-${name}`)
+  );
+  return /** @type {Element} */ (tpl.content.firstElementChild.cloneNode(true));
+}
+
+function announce(message, urgent = false) {
+  const region = urgent ? srAssertive : srPolite;
+  if (!region) return;
+  region.textContent = "";
+  if (!message) return;
+  requestAnimationFrame(() => {
+    region.textContent = message;
+  });
+}
+
+function runSafe(fn) {
+  void (async () => {
+    try {
+      await fn();
+    } catch (error) {
+      showStatus(error?.message ? t(error.message) : t("requestFailed"), true);
+    }
+  })();
+}
+
+function setDocumentSectionTitle(title) {
+  editorTitle.textContent = title;
+  document.title = `${title} — ${t("extName")}`;
+}
+
+function setFieldError(inputEl, errorElId, message) {
+  const errorEl = document.getElementById(errorElId);
+  if (inputEl) {
+    if (message) inputEl.setAttribute("aria-invalid", "true");
+    else inputEl.removeAttribute("aria-invalid");
+  }
+  if (errorEl) {
+    errorEl.textContent = message || "";
+    errorEl.hidden = !message;
+  }
+}
+
+function clearValidationErrors() {
+  for (const id of [
+    "webhook-url",
+    "duplicate-window",
+    "response-message-path",
+    "response-id-path",
+    "response-success-path",
+    "response-success-value",
+    "rule-value",
+  ]) {
+    document.getElementById(id)?.removeAttribute("aria-invalid");
+  }
+  for (const errorId of [
+    "webhook-url-error",
+    "headers-error",
+    "response-error",
+    "duplicate-window-error",
+    "rule-value-error",
+  ]) {
+    const el = document.getElementById(errorId);
+    if (el) {
+      el.textContent = "";
+      el.hidden = true;
+    }
+  }
+}
+
+function updateInsecureHeadersWarning() {
+  const hasCustomHeaders = getParams(headersList, "header").some((row) => row.key || row.value);
+  httpHeadersWarning.hidden = !(hasCustomHeaders && isInsecureHttpUrl(urlInput.value.trim()));
+}
+
 // ─── Sidebar navigation ───
 
 function initSidebar() {
-  const navBtns = /** @type {NodeListOf<HTMLElement>} */ (
+  const navBtns = /** @type {NodeListOf<HTMLButtonElement>} */ (
     document.querySelectorAll(".sidebar-nav-btn")
   );
   for (const btn of navBtns) {
     btn.addEventListener("click", () => {
       const panelId = btn.dataset.panel;
       const panel = document.getElementById(panelId);
-      if (!panel) return;
-
-      if (panel.classList.contains("active")) return; // already active, no-op
+      if (!panel || panel.classList.contains("active")) return;
 
       openPanel(panelId);
 
-      // Navigate to the correct right-pane view
       if (panelId === "panel-webhooks") {
-        navigateToWebhooks();
+        runSafe(navigateToWebhooks);
       } else if (panelId === "panel-rules") {
-        navigateToRules();
+        runSafe(navigateToRules);
       } else if (panelId === "panel-settings") {
-        navigateToSettings();
+        runSafe(navigateToSettings);
       }
     });
   }
 
-  // Settings list items (static in HTML)
-  for (const li of /** @type {HTMLCollectionOf<HTMLElement>} */ (settingsListEl.children)) {
-    li.addEventListener("click", () => {
-      selectSettingsItem(li.dataset.settings);
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (
+    settingsListEl.querySelectorAll("button[data-settings]")
+  )) {
+    btn.addEventListener("click", () => {
+      selectSettingsItem(btn.dataset.settings);
     });
   }
 }
 
 async function navigateToWebhooks() {
   const store = await loadStore();
-  if (currentTemplateId && store.templates.find((t) => t.id === currentTemplateId)) {
+  if (currentTemplateId && store.templates.find((tpl) => tpl.id === currentTemplateId)) {
     await selectTemplate(currentTemplateId);
   } else if (store.templates.length > 0) {
     await selectTemplate(store.templates[0].id);
@@ -134,6 +221,12 @@ async function navigateToSettings() {
 
 // ─── Param row helpers ───
 
+function removeButtonLabel(kind, key) {
+  const base = t(kind === "header" ? "removeHeader" : "removeParam");
+  const trimmed = key.trim();
+  return trimmed ? `${base}: ${trimmed}` : base;
+}
+
 function createParamRow(key = "", value = "", kind = "param") {
   const row = document.createElement("div");
   row.className = "param-row";
@@ -143,6 +236,9 @@ function createParamRow(key = "", value = "", kind = "param") {
   keyInput.placeholder = t("paramKeyPlaceholder");
   keyInput.value = key;
   keyInput.className = `${kind}-key`;
+  keyInput.spellcheck = false;
+  keyInput.autocapitalize = "none";
+  keyInput.setAttribute("autocorrect", "off");
   keyInput.setAttribute("aria-label", t("paramKeyPlaceholder"));
 
   const valueInput = document.createElement(kind === "header" ? "input" : "textarea");
@@ -151,6 +247,9 @@ function createParamRow(key = "", value = "", kind = "param") {
       ? "text"
       : "password";
     /** @type {HTMLInputElement} */ (valueInput).autocomplete = "off";
+    valueInput.spellcheck = false;
+    valueInput.autocapitalize = "none";
+    valueInput.setAttribute("autocorrect", "off");
   } else {
     /** @type {HTMLTextAreaElement} */ (valueInput).rows = 1;
   }
@@ -165,19 +264,30 @@ function createParamRow(key = "", value = "", kind = "param") {
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
   removeBtn.className = "btn-remove";
-  removeBtn.innerHTML =
-    '<svg class="icon" data-lucide="x" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>';
-  removeBtn.setAttribute("aria-label", t("removeParam"));
+  removeBtn.appendChild(cloneIcon("x"));
+  removeBtn.setAttribute("aria-label", removeButtonLabel(kind, key));
+
+  keyInput.addEventListener("input", () => {
+    removeBtn.setAttribute("aria-label", removeButtonLabel(kind, keyInput.value));
+  });
+
   removeBtn.addEventListener("click", () => {
     clearStatus();
+    const list = row.parentElement;
+    const sibling = row.nextElementSibling || row.previousElementSibling;
     row.remove();
+    if (sibling) {
+      /** @type {HTMLElement | null} */ (
+        sibling.querySelector(".btn-remove") || sibling.querySelector("input")
+      )?.focus();
+    } else {
+      (kind === "header" ? addHeaderBtn : addParamBtn).focus();
+    }
+    if (list === headersList) updateInsecureHeadersWarning();
     updatePreview();
   });
 
-  row.appendChild(keyInput);
-  row.appendChild(valueInput);
-  row.appendChild(removeBtn);
-
+  row.append(keyInput, valueInput, removeBtn);
   return row;
 }
 
@@ -194,13 +304,35 @@ function getParams(list = paramsList, kind = "param") {
   return params;
 }
 
-// ─── Save feedback ───
+// ─── Save feedback (native popover="manual" + persistent live announcer) ───
+
+function hideFeedbackPopover() {
+  statusNotice.classList.remove("visible");
+  if (typeof statusNotice.hidePopover === "function") {
+    try {
+      if (statusNotice.matches(":popover-open")) statusNotice.hidePopover();
+    } catch {
+      /* Ignore popover teardown errors. */
+    }
+  }
+}
+
+function showFeedbackPopover() {
+  statusNotice.classList.add("visible");
+  if (typeof statusNotice.showPopover === "function") {
+    try {
+      if (!statusNotice.matches(":popover-open")) statusNotice.showPopover();
+    } catch {
+      /* Fallback to CSS .visible class when Popover API is unavailable. */
+    }
+  }
+}
 
 function clearStatus() {
   clearTimeout(statusTimer);
   statusExpired = false;
   statusEl.classList.remove("visible");
-  statusNotice.hidden = true;
+  hideFeedbackPopover();
 }
 
 function dismissExpiredStatus() {
@@ -209,18 +341,18 @@ function dismissExpiredStatus() {
 
 function showStatus(message, error = false) {
   clearStatus();
-  statusNotice.hidden = false;
   statusNotice.classList.toggle("error", error);
-  statusEl.setAttribute("role", error ? "alert" : "status");
-  statusEl.setAttribute("aria-live", error ? "assertive" : "polite");
   statusEl.textContent = message;
   statusEl.classList.toggle("error", error);
   statusEl.classList.add("visible");
-  if (!error)
+  showFeedbackPopover();
+  announce(message, error);
+  if (!error) {
     statusTimer = setTimeout(() => {
       statusExpired = true;
       dismissExpiredStatus();
     }, 8000);
+  }
 }
 
 function getResponseConfig() {
@@ -243,6 +375,7 @@ function getResponseConfig() {
 }
 
 function updatePreview() {
+  updateInsecureHeadersWarning();
   const params = getParams();
   const context = {
     page: {
@@ -260,7 +393,7 @@ function updatePreview() {
     send: { id: "{{send.id}}" },
   };
   const method = methodSelect.value;
-  const url = urlInput.value || "https://example.com/webhook";
+  const url = urlInput.value.trim() || "https://example.com/webhook";
   try {
     document.getElementById("request-preview").textContent = previewRequest(
       {
@@ -277,95 +410,91 @@ function updatePreview() {
   }
 }
 
-function makeKeyboardItem(li) {
-  li.setAttribute("role", "button");
-  li.tabIndex = 0;
-}
-
 // ─── Editor state ───
 
 function showEditorEmpty() {
+  clearValidationErrors();
   editorMode = null;
   currentTemplateId = null;
   currentRuleId = null;
   currentSettingsItem = null;
-  editorEmpty.style.display = "flex";
-  editorForm.style.display = "none";
-  ruleEditorForm.style.display = "none";
-  rulesManager.style.display = "none";
-  settingsFormEl.style.display = "none";
-  editorActions.style.display = "none";
-  editorTitle.textContent = t("webhookDetail");
+  editorEmpty.hidden = false;
+  editorForm.hidden = true;
+  ruleEditorForm.hidden = true;
+  rulesManager.hidden = true;
+  settingsFormEl.hidden = true;
+  editorActions.hidden = true;
+  setDocumentSectionTitle(t("webhookDetail"));
 }
 
 function showTemplateEditor() {
+  clearValidationErrors();
   editorMode = "template";
   currentRuleId = null;
   currentSettingsItem = null;
-  editorEmpty.style.display = "none";
-  editorForm.style.display = "block";
-  ruleEditorForm.style.display = "none";
-  rulesManager.style.display = "none";
-  settingsFormEl.style.display = "none";
-  editorActions.style.display = "flex";
-  editorTitle.textContent = t("webhookDetail");
+  editorEmpty.hidden = true;
+  editorForm.hidden = false;
+  ruleEditorForm.hidden = true;
+  rulesManager.hidden = true;
+  settingsFormEl.hidden = true;
+  editorActions.hidden = false;
+  saveBtn.setAttribute("form", "editor-form");
+  setDocumentSectionTitle(t("webhookDetail"));
 }
 
 function showRuleEditor() {
   clearStatus();
+  clearValidationErrors();
   editorMode = "rule";
   currentTemplateId = null;
   currentSettingsItem = null;
-  editorEmpty.style.display = "none";
-  editorForm.style.display = "none";
-  ruleEditorForm.style.display = "block";
-  rulesManager.style.display = "none";
-  settingsFormEl.style.display = "none";
-  editorActions.style.display = "flex";
-  editorTitle.textContent = t("ruleDetail");
+  editorEmpty.hidden = true;
+  editorForm.hidden = true;
+  ruleEditorForm.hidden = false;
+  rulesManager.hidden = true;
+  settingsFormEl.hidden = true;
+  editorActions.hidden = false;
+  saveBtn.setAttribute("form", "rule-form");
+  setDocumentSectionTitle(t("ruleDetail"));
 }
 
 function showRulesManager(store) {
+  clearValidationErrors();
   editorMode = "rules-list";
   currentTemplateId = null;
   currentRuleId = null;
   currentSettingsItem = null;
-  editorEmpty.style.display = "none";
-  editorForm.style.display = "none";
-  ruleEditorForm.style.display = "none";
-  rulesManager.style.display = "block";
-  settingsFormEl.style.display = "none";
-  editorActions.style.display = "none";
-  editorTitle.textContent = t("quickSendRules");
+  editorEmpty.hidden = true;
+  editorForm.hidden = true;
+  ruleEditorForm.hidden = true;
+  rulesManager.hidden = false;
+  settingsFormEl.hidden = true;
+  editorActions.hidden = true;
+  setDocumentSectionTitle(t("quickSendRules"));
 
-  // Show/hide no-rules message
   const rules = store.quickSendRules || [];
-  if (rules.length === 0) {
-    noRulesEl.classList.remove("hidden");
-  } else {
-    noRulesEl.classList.add("hidden");
-  }
+  noRulesEl.classList.toggle("hidden", rules.length > 0);
 }
 
 function showSettings(store) {
+  clearValidationErrors();
   editorMode = "settings";
   currentTemplateId = null;
   currentRuleId = null;
-  editorEmpty.style.display = "none";
-  editorForm.style.display = "none";
-  ruleEditorForm.style.display = "none";
-  rulesManager.style.display = "none";
-  settingsFormEl.style.display = "block";
-  editorActions.style.display = "none";
-  editorTitle.textContent = t("settingsDetail");
+  editorEmpty.hidden = true;
+  editorForm.hidden = true;
+  ruleEditorForm.hidden = true;
+  rulesManager.hidden = true;
+  settingsFormEl.hidden = false;
+  editorActions.hidden = true;
+  setDocumentSectionTitle(t("settingsDetail"));
 
-  // Sync settings state
   const theme = store.theme || "system";
   themeSelect.value = theme;
   applyTheme(theme);
   notificationMode = store.notificationMode || "off";
   notificationSelect.value = notificationMode;
-  refreshNotificationPermission();
+  void refreshNotificationPermission();
 }
 
 async function refreshNotificationPermission() {
@@ -388,53 +517,67 @@ async function refreshNotificationPermission() {
 
 function selectSettingsItem(itemKey) {
   currentSettingsItem = itemKey;
-  for (const li of /** @type {HTMLCollectionOf<HTMLElement>} */ (settingsListEl.children)) {
-    li.classList.toggle("active", li.dataset.settings === itemKey);
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (
+    settingsListEl.querySelectorAll("button[data-settings]")
+  )) {
+    const active = btn.dataset.settings === itemKey;
+    btn.classList.toggle("active", active);
+    if (active) btn.setAttribute("aria-current", "true");
+    else btn.removeAttribute("aria-current");
   }
 }
 
 // ─── Template list ───
 
 function renderTemplateList(templates, activeId) {
-  templateListEl.innerHTML = "";
+  const nodes = [];
 
-  // "+ New Webhook" action item (always first)
   const newLi = document.createElement("li");
   newLi.className = "new-item";
-  newLi.id = "new-template";
-  makeKeyboardItem(newLi);
+
+  const newBtn = document.createElement("button");
+  newBtn.type = "button";
+  newBtn.id = "new-template";
+  newBtn.className = "sidebar-item";
 
   const newIcon = document.createElement("span");
   newIcon.className = "new-icon";
-  newIcon.innerHTML =
-    '<svg class="icon" data-lucide="plus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M5 12h14" /><path d="M12 5v14" /></svg>';
+  newIcon.appendChild(cloneIcon("plus"));
 
   const newLabel = document.createElement("span");
   newLabel.textContent = t("newWebhook");
 
-  newLi.appendChild(newIcon);
-  newLi.appendChild(newLabel);
-  newLi.addEventListener("click", handleNewTemplate);
-  templateListEl.appendChild(newLi);
+  newBtn.append(newIcon, newLabel);
+  newBtn.addEventListener("click", () => runSafe(handleNewTemplate));
+  newLi.appendChild(newBtn);
+  nodes.push(newLi);
 
   for (const tpl of templates) {
     const li = document.createElement("li");
     li.dataset.id = tpl.id;
-    makeKeyboardItem(li);
-    if (editorMode === "template" && tpl.id === activeId) li.classList.add("active");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sidebar-item";
+    btn.dataset.id = tpl.id;
+    const displayName = tpl.name || t("defaultTemplateName");
+    btn.title = displayName;
+    const isActive = editorMode === "template" && tpl.id === activeId;
+    if (isActive) {
+      btn.classList.add("active");
+      btn.setAttribute("aria-current", "true");
+    }
 
     const nameSpan = document.createElement("span");
     nameSpan.className = "template-name";
-    nameSpan.textContent = tpl.name || t("defaultTemplateName");
+    nameSpan.textContent = displayName;
 
-    li.insertAdjacentHTML(
-      "beforeend",
-      '<svg class="icon" data-lucide="link" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>',
-    );
-    li.appendChild(nameSpan);
-    li.addEventListener("click", () => selectTemplate(tpl.id));
-    templateListEl.appendChild(li);
+    btn.append(cloneIcon("link"), nameSpan);
+    btn.addEventListener("click", () => runSafe(() => selectTemplate(tpl.id)));
+    li.appendChild(btn);
+    nodes.push(li);
   }
+  templateListEl.replaceChildren(...nodes);
 }
 
 async function handleNewTemplate() {
@@ -443,45 +586,44 @@ async function handleNewTemplate() {
   editorMode = "template";
   openPanel("panel-webhooks");
   await renderAll();
+  nameInput.focus();
 }
 
 async function selectTemplate(id) {
   currentTemplateId = id;
   const store = await loadStore();
-  const tpl = store.templates.find((t) => t.id === id);
+  const tpl = store.templates.find((item) => item.id === id);
   if (!tpl) return;
 
-  // Ensure webhooks panel is active in sidebar
   openPanel("panel-webhooks");
-
   showTemplateEditor();
 
-  // Highlight in template list
-  for (const li of /** @type {HTMLCollectionOf<HTMLElement>} */ (templateListEl.children)) {
-    li.classList.toggle("active", li.dataset.id === id);
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (
+    templateListEl.querySelectorAll("button[data-id]")
+  )) {
+    const active = btn.dataset.id === id;
+    btn.classList.toggle("active", active);
+    if (active) btn.setAttribute("aria-current", "true");
+    else btn.removeAttribute("aria-current");
   }
 
-  // Clear rule list highlights
-  for (const li of rulesListEl.children) {
-    li.classList.remove("active");
+  for (const btn of rulesListEl.querySelectorAll("button[data-id]")) {
+    btn.classList.remove("active");
+    btn.removeAttribute("aria-current");
   }
 
-  // Fill form
   nameInput.value = tpl.name || "";
   urlInput.value = tpl.url || "";
   methodSelect.value = tpl.method || "POST";
 
-  paramsList.innerHTML = "";
-  if (tpl.params) {
-    for (const { key, value } of tpl.params) {
-      paramsList.appendChild(createParamRow(key, value));
-    }
-  }
+  paramsList.replaceChildren(
+    ...(tpl.params || []).map(({ key, value }) => createParamRow(key, value)),
+  );
   showHeaderValues.checked = false;
-  headersList.replaceChildren();
-  for (const { key, value } of tpl.headers || [])
-    headersList.appendChild(createParamRow(key, value, "header"));
-  /** @type {HTMLDetailsElement} */ (document.getElementById("template-advanced")).open = false;
+  headersList.replaceChildren(
+    ...(tpl.headers || []).map(({ key, value }) => createParamRow(key, value, "header")),
+  );
+  advancedDetails.open = false;
   const readResponseEl = /** @type {HTMLInputElement} */ (document.getElementById("read-response"));
   readResponseEl.checked = tpl.response?.enabled === true;
   /** @type {HTMLFieldSetElement} */ (document.getElementById("response-fields")).disabled =
@@ -510,62 +652,78 @@ async function selectTemplate(id) {
 // ─── Rules list (sidebar) ───
 
 function renderRulesList(rules) {
-  rulesListEl.innerHTML = "";
+  const nodes = [];
 
-  // "+ Add Rule" action item (always first)
   const newLi = document.createElement("li");
   newLi.className = "new-item";
-  newLi.id = "add-rule";
-  makeKeyboardItem(newLi);
+
+  const newBtn = document.createElement("button");
+  newBtn.type = "button";
+  newBtn.id = "add-rule";
+  newBtn.className = "sidebar-item";
 
   const newIcon = document.createElement("span");
   newIcon.className = "new-icon";
-  newIcon.innerHTML =
-    '<svg class="icon" data-lucide="plus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M5 12h14" /><path d="M12 5v14" /></svg>';
+  newIcon.appendChild(cloneIcon("plus"));
 
   const newLabel = document.createElement("span");
   newLabel.textContent = t("addRule");
 
-  newLi.appendChild(newIcon);
-  newLi.appendChild(newLabel);
-  newLi.addEventListener("click", handleNewRule);
-  rulesListEl.appendChild(newLi);
+  newBtn.append(newIcon, newLabel);
+  newBtn.addEventListener("click", () => runSafe(handleNewRule));
+  newLi.appendChild(newBtn);
+  nodes.push(newLi);
 
   for (const rule of rules) {
     const li = document.createElement("li");
     li.dataset.id = rule.id;
-    makeKeyboardItem(li);
-    if (editorMode === "rule" && rule.id === currentRuleId) li.classList.add("active");
-    if (!rule.enabled) li.classList.add("disabled");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sidebar-item";
+    btn.dataset.id = rule.id;
+    const isActive = editorMode === "rule" && rule.id === currentRuleId;
+    if (isActive) {
+      btn.classList.add("active");
+      btn.setAttribute("aria-current", "true");
+    }
+    if (!rule.enabled) btn.classList.add("disabled");
 
     const summary = document.createElement("span");
     summary.className = "rule-summary";
 
+    const fieldLabel = rule.field === "url" ? t("ruleFieldUrl") : t("ruleFieldTitle");
+    const opLabel = getOperatorLabel(rule.operator);
+    const valLabel = rule.value || "...";
+
     const fieldSpan = document.createElement("span");
     fieldSpan.className = "rule-field";
-    fieldSpan.textContent = rule.field === "url" ? t("ruleFieldUrl") : t("ruleFieldTitle");
+    fieldSpan.textContent = fieldLabel;
 
     const opSpan = document.createElement("span");
     opSpan.className = "rule-operator";
-    opSpan.textContent = ` ${getOperatorLabel(rule.operator)} `;
+    opSpan.textContent = ` ${opLabel} `;
 
     const valSpan = document.createElement("span");
     valSpan.className = "rule-value";
-    valSpan.textContent = rule.value || "...";
+    valSpan.textContent = valLabel;
 
-    summary.appendChild(fieldSpan);
-    summary.appendChild(opSpan);
-    summary.appendChild(valSpan);
+    summary.append(fieldSpan, opSpan, valSpan);
+    btn.title = `${fieldLabel} ${opLabel} ${valLabel}${rule.enabled ? "" : ` (${t("ruleDisabled")})`}`;
 
-    li.insertAdjacentHTML(
-      "beforeend",
-      '<svg class="icon" data-lucide="zap" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" /></svg>',
-    );
-    li.appendChild(summary);
-    li.addEventListener("click", () => selectRule(rule.id));
+    btn.append(cloneIcon("zap"), summary);
+    if (!rule.enabled) {
+      const badge = document.createElement("span");
+      badge.className = "rule-status-pill";
+      badge.textContent = t("ruleDisabled");
+      btn.appendChild(badge);
+    }
+    btn.addEventListener("click", () => runSafe(() => selectRule(rule.id)));
 
-    rulesListEl.appendChild(li);
+    li.appendChild(btn);
+    nodes.push(li);
   }
+  rulesListEl.replaceChildren(...nodes);
 }
 
 async function handleNewRule() {
@@ -573,6 +731,7 @@ async function handleNewRule() {
   if (store.templates.length === 0) {
     noRulesEl.textContent = t("createTemplateFirst");
     noRulesEl.classList.remove("hidden");
+    announce(t("createTemplateFirst"), true);
     return;
   }
   const rule = await addQuickSendRule({
@@ -585,6 +744,7 @@ async function handleNewRule() {
   editorMode = "rule";
   openPanel("panel-rules");
   await renderAll();
+  ruleValueInput.focus();
 }
 
 function getOperatorLabel(op) {
@@ -601,28 +761,30 @@ function getOperatorLabel(op) {
 async function selectRule(id) {
   currentRuleId = id;
   const store = await loadStore();
-  const rule = store.quickSendRules.find((r) => r.id === id);
+  const rule = store.quickSendRules.find((item) => item.id === id);
   if (!rule) return;
 
   showRuleEditor();
 
-  // Highlight in rules list
-  for (const li of /** @type {HTMLCollectionOf<HTMLElement>} */ (rulesListEl.children)) {
-    li.classList.toggle("active", li.dataset.id === id);
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (
+    rulesListEl.querySelectorAll("button[data-id]")
+  )) {
+    const active = btn.dataset.id === id;
+    btn.classList.toggle("active", active);
+    if (active) btn.setAttribute("aria-current", "true");
+    else btn.removeAttribute("aria-current");
   }
 
-  // Clear template list highlights
-  for (const li of templateListEl.children) {
-    li.classList.remove("active");
+  for (const btn of templateListEl.querySelectorAll("button[data-id]")) {
+    btn.classList.remove("active");
+    btn.removeAttribute("aria-current");
   }
 
-  // Fill rule form
   ruleFieldSelect.value = rule.field;
   ruleOperatorSelect.value = rule.operator;
   ruleValueInput.value = rule.value || "";
   ruleEnabledToggle.checked = rule.enabled;
 
-  // Populate template dropdown
   populateRuleTemplateSelect(store.templates, rule.templateId);
   /** @type {HTMLButtonElement} */ (document.getElementById("rule-up")).disabled =
     store.quickSendRules[0].id === id;
@@ -632,32 +794,52 @@ async function selectRule(id) {
 }
 
 function populateRuleTemplateSelect(templates, selectedId) {
-  ruleTemplateSelect.innerHTML = "";
-  for (const tpl of templates) {
+  const options = templates.map((tpl) => {
     const option = document.createElement("option");
     option.value = tpl.id;
     option.textContent = tpl.name || t("defaultTemplateName");
     if (tpl.id === selectedId) option.selected = true;
-    ruleTemplateSelect.appendChild(option);
-  }
+    return option;
+  });
+  ruleTemplateSelect.replaceChildren(...options);
 }
 
 // ─── Save ───
 
 async function saveCurrentTemplate() {
   if (!currentTemplateId) return;
-  if (!urlInput.reportValidity()) return;
+  clearValidationErrors();
+
+  const url = urlInput.value.trim();
+  try {
+    prepareWebhook({ url, method: methodSelect.value, params: [] }, {});
+  } catch (error) {
+    const message = t(error.message || "invalidEndpoint");
+    setFieldError(urlInput, "webhook-url-error", message);
+    urlInput.focus();
+    showStatus(message, true);
+    return;
+  }
+
   const duplicateProtectionEl = /** @type {HTMLInputElement} */ (
     document.getElementById("duplicate-protection")
   );
   const duplicateWindowEl = /** @type {HTMLInputElement} */ (
     document.getElementById("duplicate-window")
   );
-  if (duplicateProtectionEl.checked && !duplicateWindowEl.reportValidity()) return;
+  if (duplicateProtectionEl.checked && !duplicateWindowEl.checkValidity()) {
+    advancedDetails.open = true;
+    const message = duplicateWindowEl.validationMessage || t("requestFailed");
+    setFieldError(duplicateWindowEl, "duplicate-window-error", message);
+    duplicateWindowEl.focus();
+    duplicateWindowEl.reportValidity();
+    showStatus(message, true);
+    return;
+  }
 
   const changes = {
     name: nameInput.value.trim() || t("defaultTemplateName"),
-    url: urlInput.value.trim(),
+    url,
     method: methodSelect.value,
     params: getParams(),
     headers: getParams(headersList, "header"),
@@ -665,15 +847,42 @@ async function saveCurrentTemplate() {
     duplicateWindow: duplicateProtectionEl.checked ? Number(duplicateWindowEl.value) : 0,
   };
 
-  buildHeaders(changes.headers, { send: { id: "{{send.id}}" } });
-  validateResponseConfig(changes.response);
+  try {
+    buildHeaders(changes.headers, { send: { id: "{{send.id}}" } });
+  } catch (error) {
+    advancedDetails.open = true;
+    const message = t(error.message || "invalidHeader");
+    const firstHeaderInput = /** @type {HTMLInputElement | null} */ (
+      headersList.querySelector(".header-key, .header-value")
+    );
+    setFieldError(firstHeaderInput, "headers-error", message);
+    firstHeaderInput?.focus();
+    showStatus(message, true);
+    return;
+  }
+
+  try {
+    validateResponseConfig(changes.response);
+  } catch (error) {
+    advancedDetails.open = true;
+    const message = t(error.message || "invalidResponsePath");
+    const targetId =
+      error.message === "invalidSuccessValue" ? "response-success-value" : "response-message-path";
+    const targetInput = document.getElementById(targetId);
+    setFieldError(targetInput, "response-error", message);
+    targetInput?.focus();
+    showStatus(message, true);
+    return;
+  }
 
   await updateTemplate(currentTemplateId, changes);
 
-  // Update sidebar name
-  const li = templateListEl.querySelector(`[data-id="${currentTemplateId}"]`);
-  if (li) {
-    const nameSpan = li.querySelector(".template-name");
+  const btn = /** @type {HTMLButtonElement | null} */ (
+    templateListEl.querySelector(`button[data-id="${currentTemplateId}"]`)
+  );
+  if (btn) {
+    btn.title = changes.name;
+    const nameSpan = btn.querySelector(".template-name");
     if (nameSpan) nameSpan.textContent = changes.name;
   }
 
@@ -682,11 +891,16 @@ async function saveCurrentTemplate() {
 
 async function saveCurrentRule() {
   if (!currentRuleId) return;
+  clearValidationErrors();
+
   if (ruleOperatorSelect.value === "matches") {
     try {
       new RegExp(ruleValueInput.value, "i");
     } catch {
-      showStatus(t("invalidRegex"), true);
+      const message = t("invalidRegex");
+      setFieldError(ruleValueInput, "rule-value-error", message);
+      ruleValueInput.focus();
+      showStatus(message, true);
       return;
     }
   }
@@ -701,20 +915,15 @@ async function saveCurrentRule() {
 
   await updateQuickSendRule(currentRuleId, changes);
 
-  // Re-render rules list to update summary and no-rules message
   const store = await loadStore();
   renderRulesList(store.quickSendRules);
-  const rules = store.quickSendRules || [];
-  if (rules.length === 0) {
-    noRulesEl.classList.remove("hidden");
-  } else {
-    noRulesEl.classList.add("hidden");
-  }
+  noRulesEl.classList.toggle("hidden", (store.quickSendRules || []).length > 0);
 
   showStatus(t("saved"));
 }
 
 async function handleSave() {
+  const triggerEl = document.activeElement;
   clearStatus();
   saveBtn.disabled = true;
   saveBtn.setAttribute("aria-busy", "true");
@@ -726,24 +935,48 @@ async function handleSave() {
   } finally {
     saveBtn.disabled = false;
     saveBtn.removeAttribute("aria-busy");
+    if (document.activeElement === document.body && triggerEl === saveBtn) {
+      saveBtn.focus();
+    }
   }
 }
 
-// ─── Delete ───
+// ─── Delete (native Basalt <dialog>) ───
+
+function confirmDelete(name) {
+  confirmMessage.textContent = t("deleteConfirm", [name]);
+  return new Promise((resolve) => {
+    const onClose = () => {
+      resolve(confirmDialog.returnValue === "confirm");
+    };
+    confirmDialog.addEventListener("close", onClose, { once: true });
+    confirmDialog.showModal();
+  });
+}
 
 async function deleteCurrentTemplate() {
   if (!currentTemplateId) return;
 
   const store = await loadStore();
-  const tpl = store.templates.find((t) => t.id === currentTemplateId);
+  const tpl = store.templates.find((item) => item.id === currentTemplateId);
   const name = tpl?.name || t("defaultTemplateName");
 
-  if (!confirm(t("deleteConfirm", [name]))) return;
+  if (!(await confirmDelete(name))) {
+    deleteBtn.focus();
+    return;
+  }
 
   await deleteTemplate(currentTemplateId);
   currentTemplateId = null;
   editorMode = null;
   await renderAll();
+  if (!editorEmpty.hidden) {
+    document.getElementById("empty-new-template").focus();
+  } else {
+    /** @type {HTMLElement | null} */ (
+      templateListEl.querySelector("button[aria-current='true']")
+    )?.focus();
+  }
 }
 
 async function deleteCurrentRule() {
@@ -751,9 +984,9 @@ async function deleteCurrentRule() {
 
   await deleteQuickSendRule(currentRuleId);
   currentRuleId = null;
-  // Stay in rules context — show rules manager
   editorMode = "rules-list";
   await renderAll();
+  document.getElementById("empty-add-rule").focus();
 }
 
 async function handleDelete() {
@@ -772,7 +1005,10 @@ function openPanel(panelId) {
   for (const p of panels) {
     const active = p.id === panelId;
     p.classList.toggle("active", active);
-    p.querySelector(".sidebar-nav-btn").setAttribute("aria-expanded", String(active));
+    const navBtn = p.querySelector(".sidebar-nav-btn");
+    navBtn.setAttribute("aria-expanded", String(active));
+    if (active) navBtn.setAttribute("aria-disabled", "true");
+    else navBtn.removeAttribute("aria-disabled");
     /** @type {HTMLElement} */ (p.querySelector(".sidebar-panel-content")).inert = !active;
   }
 }
@@ -785,7 +1021,7 @@ async function renderAll() {
   renderTemplateList(store.templates, currentTemplateId);
 
   if (editorMode === "template") {
-    if (currentTemplateId && store.templates.find((t) => t.id === currentTemplateId)) {
+    if (currentTemplateId && store.templates.find((tpl) => tpl.id === currentTemplateId)) {
       await selectTemplate(currentTemplateId);
     } else if (store.templates.length > 0) {
       await selectTemplate(store.templates[0].id);
@@ -794,7 +1030,7 @@ async function renderAll() {
     }
   } else if (editorMode === "rule") {
     renderRulesList(store.quickSendRules);
-    if (currentRuleId && store.quickSendRules.find((r) => r.id === currentRuleId)) {
+    if (currentRuleId && store.quickSendRules.find((rule) => rule.id === currentRuleId)) {
       await selectRule(currentRuleId);
     } else if (store.quickSendRules.length > 0) {
       await selectRule(store.quickSendRules[0].id);
@@ -807,7 +1043,6 @@ async function renderAll() {
   } else if (editorMode === "settings") {
     showSettings(store);
   } else {
-    // Initial load — select first template if available
     if (store.templates.length > 0) {
       await selectTemplate(store.templates[0].id);
     } else {
@@ -822,10 +1057,10 @@ addParamBtn.addEventListener("click", () => {
   clearStatus();
   const row = createParamRow();
   paramsList.appendChild(row);
-  /** @type {HTMLElement} */ (row.querySelector(".param-value")).focus();
+  /** @type {HTMLElement} */ (row.querySelector(".param-key")).focus();
   updatePreview();
 });
-document.getElementById("add-header").addEventListener("click", () => {
+addHeaderBtn.addEventListener("click", () => {
   clearStatus();
   const row = createParamRow("", "", "header");
   headersList.appendChild(row);
@@ -850,22 +1085,50 @@ document.getElementById("duplicate-protection").addEventListener("change", (even
   );
 });
 
-editorForm.addEventListener("input", updatePreview);
-for (const form of [editorForm, ruleEditorForm, settingsFormEl])
-  form.addEventListener("input", clearStatus);
-document.getElementById("dismiss-status").addEventListener("click", clearStatus);
-statusNotice.addEventListener("pointerleave", dismissExpiredStatus);
-statusNotice.addEventListener("focusout", () => setTimeout(dismissExpiredStatus, 0));
-document.getElementById("empty-new-template").addEventListener("click", handleNewTemplate);
-document.getElementById("empty-add-rule").addEventListener("click", handleNewRule);
-for (const list of [templateListEl, rulesListEl, settingsListEl]) {
-  list.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      /** @type {HTMLElement} */ (event.target).closest("li").click();
-    }
+const NON_PREVIEW_IDS = new Set([
+  "template-name",
+  "duplicate-window",
+  "duplicate-protection",
+  "show-header-values",
+]);
+
+editorForm.addEventListener("input", (event) => {
+  clearStatus();
+  const target = /** @type {HTMLElement} */ (event.target);
+  target.removeAttribute("aria-invalid");
+  if (!NON_PREVIEW_IDS.has(target.id)) updatePreview();
+});
+
+for (const form of [ruleEditorForm, settingsFormEl]) {
+  form.addEventListener("input", (event) => {
+    clearStatus();
+    /** @type {HTMLElement} */ (event.target).removeAttribute("aria-invalid");
   });
 }
+
+editorForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void handleSave();
+});
+
+ruleForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void handleSave();
+});
+
+document.getElementById("dismiss-status").addEventListener("click", () => {
+  clearStatus();
+  if (document.activeElement === document.body) {
+    document.getElementById("editor").focus();
+  }
+});
+statusNotice.addEventListener("pointerleave", dismissExpiredStatus);
+statusNotice.addEventListener("focusout", () => setTimeout(dismissExpiredStatus, 0));
+document
+  .getElementById("empty-new-template")
+  .addEventListener("click", () => runSafe(handleNewTemplate));
+document.getElementById("empty-add-rule").addEventListener("click", () => runSafe(handleNewRule));
+
 for (const button of /** @type {NodeListOf<HTMLElement>} */ (
   document.querySelectorAll("[data-variable]")
 )) {
@@ -886,7 +1149,8 @@ for (const button of /** @type {NodeListOf<HTMLElement>} */ (
     updatePreview();
   });
 }
-document.getElementById("test-rule").addEventListener("click", () => {
+
+function runRuleTest() {
   const matches = matchRule(
     {
       field: ruleFieldSelect.value,
@@ -900,9 +1164,33 @@ document.getElementById("test-rule").addEventListener("click", () => {
     },
   );
   const result = document.getElementById("rule-test-result");
-  result.textContent = t(matches ? "ruleMatches" : "ruleNoMatch");
+  const text = t(matches ? "ruleMatches" : "ruleNoMatch");
+  result.textContent = text;
   result.classList.toggle("error", !matches);
+  announce(text);
+}
+
+ruleTestForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  runRuleTest();
 });
+
+function reorderRuleListInPlace(orderedIds) {
+  const byId = new Map();
+  for (const li of /** @type {NodeListOf<HTMLElement>} */ (
+    rulesListEl.querySelectorAll("li[data-id]")
+  )) {
+    byId.set(li.dataset.id, li);
+  }
+  const hasMoveBefore = typeof rulesListEl.moveBefore === "function";
+  for (const id of orderedIds) {
+    const li = byId.get(id);
+    if (!li) continue;
+    if (hasMoveBefore) rulesListEl.moveBefore(li, null);
+    else rulesListEl.append(li);
+  }
+}
+
 async function moveRule(direction) {
   const store = await loadStore();
   const ids = store.quickSendRules.map((rule) => rule.id);
@@ -911,21 +1199,20 @@ async function moveRule(direction) {
   if (from < 0 || to < 0 || to >= ids.length) return;
   [ids[from], ids[to]] = [ids[to], ids[from]];
   await reorderQuickSendRules(ids);
-  renderRulesList((await loadStore()).quickSendRules);
-  /** @type {HTMLButtonElement} */ (document.getElementById("rule-up")).disabled = to === 0;
-  /** @type {HTMLButtonElement} */ (document.getElementById("rule-down")).disabled =
-    to === ids.length - 1;
+  reorderRuleListInPlace(ids);
+  const upBtn = /** @type {HTMLButtonElement} */ (document.getElementById("rule-up"));
+  const downBtn = /** @type {HTMLButtonElement} */ (document.getElementById("rule-down"));
+  const focused = document.activeElement;
+  upBtn.disabled = to === 0;
+  downBtn.disabled = to === ids.length - 1;
+  if (focused === upBtn && upBtn.disabled && !downBtn.disabled) downBtn.focus();
+  if (focused === downBtn && downBtn.disabled && !upBtn.disabled) upBtn.focus();
   showStatus(t("saved"));
 }
-document
-  .getElementById("rule-up")
-  .addEventListener("click", () => moveRule(-1).catch((error) => showStatus(error.message, true)));
-document
-  .getElementById("rule-down")
-  .addEventListener("click", () => moveRule(1).catch((error) => showStatus(error.message, true)));
 
-saveBtn.addEventListener("click", handleSave);
-deleteBtn.addEventListener("click", handleDelete);
+document.getElementById("rule-up").addEventListener("click", () => runSafe(() => moveRule(-1)));
+document.getElementById("rule-down").addEventListener("click", () => runSafe(() => moveRule(1)));
+deleteBtn.addEventListener("click", () => runSafe(handleDelete));
 
 themeSelect.addEventListener("change", async () => {
   const theme = themeSelect.value;
@@ -940,6 +1227,7 @@ themeSelect.addEventListener("change", async () => {
     showStatus(t(error.message), true);
   } finally {
     themeSelect.disabled = false;
+    themeSelect.focus();
   }
 });
 
@@ -951,7 +1239,7 @@ async function saveNotifications() {
   notificationSelect.disabled = true;
   grantBtn.disabled = true;
   try {
-    // Call from the change gesture before any other await.
+    // Call from the change/click gesture before any other await.
     if (mode !== "off" && !(await chrome.permissions.request({ permissions: ["notifications"] })))
       throw new Error("notificationDenied");
     await setNotificationMode(mode);
@@ -966,13 +1254,22 @@ async function saveNotifications() {
     await refreshNotificationPermission();
   }
 }
-notificationSelect.addEventListener("change", saveNotifications);
+notificationSelect.addEventListener("change", () => void saveNotifications());
 document
   .getElementById("grant-notification-permission")
-  .addEventListener("click", saveNotifications);
-chrome.permissions?.onRemoved?.addListener(refreshNotificationPermission);
-chrome.permissions?.onAdded?.addListener(refreshNotificationPermission);
-window.addEventListener("focus", refreshNotificationPermission);
+  .addEventListener("click", () => void saveNotifications());
+chrome.permissions?.onRemoved?.addListener(() => void refreshNotificationPermission());
+chrome.permissions?.onAdded?.addListener(() => void refreshNotificationPermission());
+chrome.storage?.onChanged?.addListener((changes, area) => {
+  if (area !== "local" || !changes.hooky?.newValue) return;
+  const store = /** @type {import("../store.js").HookyStore} */ (changes.hooky.newValue);
+  if (store.theme !== undefined) {
+    const theme = store.theme || "system";
+    themeSelect.value = theme;
+    applyTheme(theme);
+  }
+});
+window.addEventListener("focus", () => void refreshNotificationPermission());
 
 // ─── Start ───
 
@@ -980,6 +1277,7 @@ document.getElementById("version").textContent = `v${chrome.runtime.getManifest(
 
 initSidebar();
 applyI18n();
-migrateFromLegacy()
-  .then(renderAll)
-  .catch((error) => showStatus(error.message, true));
+runSafe(async () => {
+  await migrateFromLegacy();
+  await renderAll();
+});

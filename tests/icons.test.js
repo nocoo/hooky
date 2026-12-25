@@ -17,7 +17,12 @@ function shape(element) {
 
 function verifyIcons(markup) {
   const parsed = new DOMParser().parseFromString(markup, "text/html");
-  const icons = [...parsed.querySelectorAll("svg")];
+  const icons = [
+    ...parsed.querySelectorAll("svg"),
+    ...[...parsed.querySelectorAll("template")].flatMap((tpl) => [
+      ...tpl.content.querySelectorAll("svg"),
+    ]),
+  ];
   expect(icons.length).toBeGreaterThan(0);
   for (const icon of icons) {
     const name = icon.dataset.lucide;
@@ -55,13 +60,18 @@ describe("official Lucide geometry", () => {
     },
   );
 
-  it.each(["src/popup/popup.html", "src/options/options.html", "src/options/options.js"])(
+  it.each(["src/popup/popup.html", "src/options/options.html"])(
     "copies complete official SVGs in %s",
     (file) => {
       const source = readFileSync(file, "utf8");
       verifyIcons([...source.matchAll(/<svg\b[^>]*>.*?<\/svg>/gs)].map(([svg]) => svg).join(""));
     },
   );
+
+  it("keeps zero inline HTML/SVG string sinks in options.js", () => {
+    const source = readFileSync("src/options/options.js", "utf8");
+    expect(source).not.toMatch(/innerHTML|insertAdjacentHTML|<svg\b/);
+  });
 
   it("uses complete official SVGs in isolated page feedback", () => {
     showPageFeedback(
@@ -78,7 +88,10 @@ describe("official Lucide geometry", () => {
   it("uses the official chevron for native selects", () => {
     const css = readFileSync("src/ui.css", "utf8");
     const encoded = css.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)[1];
-    const svg = decodeURIComponent(encoded).replace("#9183a1", "currentColor");
+    const svg = decodeURIComponent(encoded).replace(
+      /stroke="#[0-9a-fA-F]{6}"/,
+      'stroke="currentColor"',
+    );
     const parse = (text) => new DOMParser().parseFromString(text, "text/html").querySelector("svg");
     expect(shape(parse(svg))).toEqual(
       shape(parse(readFileSync("tests/fixtures/lucide/chevron-down.svg", "utf8"))),
