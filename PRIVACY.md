@@ -1,6 +1,6 @@
 # Privacy Policy — Hooky
 
-Last updated: December 19, 2026 · v2.3.2
+Last updated: December 25, 2026 · v2.4.0
 
 ## Purpose
 
@@ -10,7 +10,7 @@ Hooky sends user-configured webhook requests using context from the current brow
 
 Webhook templates, endpoint URLs, parameter values, custom request headers, rules, and theme preferences are stored in `chrome.storage.local`. They are not synced by Hooky and are removed when the extension is uninstalled. Template values may contain information you enter, including credentials; local extension storage is not a password vault. Header values are hidden until explicitly revealed in settings and are always masked in request previews. Manual edits in the send panel are used for that send without changing the saved template.
 
-`chrome.storage.session` holds the latest send summary globally and for each sending tab: a random send ID, template ID and name, tab ID, entry point, timestamps, and request outcome. By default it does not contain request bodies, page selections, credentials, or response bodies. Chrome clears this session data on browser restart or extension reload, update, or disable. Background worker restarts preserve the summary; interrupted sends become unconfirmed and are not replayed.
+`chrome.storage.session` holds the latest send summary globally and compact per-tab summaries (cleared when a tab closes): a random send ID, template ID and name, tab ID, entry point, timestamps, and request outcome. By default it does not contain request bodies, page selections, credentials, or response bodies. Chrome clears this session data on browser restart or extension reload, update, or disable. Background restarts preserve the summary; interrupted sends become unconfirmed and are not replayed.
 
 A fresh send panel does not display earlier session results. Explicitly opening **Latest send**, a desktop notification, or page-feedback details can display the retained result. This presentation distinction does not delete history or change the storage limits.
 
@@ -32,7 +32,7 @@ You can type or use the browser's standard paste command in parameter fields. Ho
 
 The configured endpoint receives the request parameters and headers, standard network information such as your IP address, and any data you included. Requests with custom headers refuse redirects to avoid forwarding credentials; other requests follow the browser's Fetch behavior. The receiving service's storage and privacy practices are outside Hooky's control. Hooky does not proxy these requests or maintain a persistent request history.
 
-After a user-triggered send, a small temporary page UI may show the template name and generic request status. Page feedback does not receive request bodies or credentials. Restricted pages fall back to the extension's panel. HTTP success does not prove that the receiving service durably saved the data.
+After a user-triggered send, a small temporary page UI inside a closed shadow root may show the template name and generic request status. Page feedback does not receive request bodies, credentials, receipts, or send IDs exposed to the host page. Restricted pages fall back to the extension's panel. HTTP success does not prove that the receiving service durably saved the data.
 
 ## Permissions
 
@@ -43,7 +43,7 @@ After a user-triggered send, a small temporary page UI may show the template nam
 | `storage` | Save templates, rules, and preferences locally. |
 | `contextMenus` | Show configured templates in the browser's right-click menu. |
 | `notifications` (optional) | Show generic desktop feedback after explicitly enabling it in Settings. |
-| `<all_urls>` host permission | Allow requests to user-configured HTTP/HTTPS endpoints across domains, including endpoints without browser CORS support. This broad capability is used for the configured webhook destinations; Hooky does not scan other tabs. |
+| `http://*/*`, `https://*/*` host permissions | Allow requests to user-configured HTTP/HTTPS endpoints across domains, including endpoints without browser CORS support. Hooky does not scan other tabs or access non-HTTP(S) schemes. |
 
 Hooky requests no history, bookmarks, cookies, or downloads permission. It contains no analytics, advertising, remote executable code, account system, or publisher cloud sync. It does not sell data or use it for advertising. Links to hexly.ai and GitHub open only when clicked and are governed by those sites' policies.
 

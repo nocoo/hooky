@@ -1,18 +1,19 @@
-# Hooky v2.3.2 testing
+# Hooky v2.4.0 testing
 
-The v2.3.2 package is the current runtime package. Chrome Web Store submission and approval remain manual. [2.1.0 upload materials](materials/2.1.0/README.md) are historical, not v2.3.2 screenshots or acceptance evidence. This release prepares the runtime ZIP without regenerating that campaign; `materials:check` requires a separately generated versioned materials set. Historical 2.0.0 and 2.1.0 design and submission materials remain in `materials/`.
+The v2.4.0 package is the current runtime package. Chrome Web Store submission and approval remain manual. [2.1.0 upload materials](materials/2.1.0/README.md) are historical, not v2.4.0 screenshots or acceptance evidence. This release prepares the runtime ZIP without regenerating that campaign; `materials:check` requires a separately generated versioned materials set. Historical 2.0.0 and 2.1.0 design and submission materials remain in `materials/`.
 
 ## Automated checks
 
 ```sh
 bun install --frozen-lockfile
+bun run check
 bun run test:coverage
-bun run lint
+bun run test:l1-gate
 bun run build
 bun run test:e2e
 ```
 
-Coverage gates remain at the native 95% thresholds for statements, branches, functions, and lines. Vitest sets `allowOnly` and `passWithNoTests` to false, and a selected-test reporter rejects skipped, todo, and empty collections. Unit tests cover all five HTTP methods, template/literal separation, shared UUIDs, concurrent requests, worker recovery, header validation and redaction, bounded response streams, typed business conditions, duplicate protection, notification permission denial/revocation, transient capture expiry, and the shipped UI.
+L1 coverage enforces aggregate `>= 90%` lines and `>= 90%` functions across `src/**/*.js` (excluding `src/options/**` and `src/popup/**`, covered by L4 Chrome E2E) via Bun 1.5 native `bun test --coverage` and `base-ci` `bun-test` with 0 unimported source files. `bun lint` enforces `bun:test/no-focused-tests` and `bun:test/no-disabled-tests` with `--max-warnings=0`, and Bun exits non-zero on empty test runs natively. Unit tests cover all five HTTP methods, template/literal separation, own-property variable/rule isolation, shared UUIDs, concurrent requests, worker recovery, header validation and redaction, bounded response streams (including exact 8 KiB EOF), typed business conditions, duplicate protection, notification permission binding/denial/revocation, transient capture expiry, theme boot, and isolated closed-shadow page feedback.
 
 Page-text tests cover opt-in detection in parameters and headers, absent/restricted body fallback, long literal captures, and popup template switching while extraction is pending. The Chrome suite verifies settings insertion, native-popup preview and POST, context-menu and Quick Send delivery, below-fold text, hidden/script exclusion, and session-summary privacy using a synthetic long page.
 
@@ -20,7 +21,7 @@ The Chrome suite launches a separate headless browser and a local receiver. It t
 
 ## Local package and manual acceptance
 
-`bun run build` creates `dist/hooky-2.3.2.zip`. Unzip it, then use **Load unpacked** in a separate Chrome profile. A build clears `dist/`, so run browser checks after building if you want to keep verification screenshots.
+`bun run build` creates `dist/hooky-2.4.0.zip`. Unzip it, then use **Load unpacked** in a separate Chrome profile. A build clears `dist/`, so run browser checks after building if you want to keep verification screenshots.
 
 The following checks require a person using Chrome's toolbar, menus, permission prompts and OS notification settings. They are not recorded as accepted by the automated suite:
 
@@ -36,8 +37,8 @@ The following checks require a person using Chrome's toolbar, menus, permission 
 - [ ] Save a webhook, rule, theme, or notification preference. Success should appear in a visible card for eight seconds; a failed save should remain visible until dismissed or edited. New edits should clear the earlier success notice.
 - [ ] Check single-line and multiline parameter rows, masked headers, checkboxes, and narrow settings windows. Keys, values, and remove controls should align without clipping the text or causing horizontal page scrolling.
 - [ ] In the popup, check the compact template/parameter editor and collapsed request preview. Send, its busy state, and the persistent result must remain visible while long captures scroll independently. Verify result/receipt disclosures, failure feedback, explicit repeats, light/dark themes, keyboard focus, and reduced motion. The browser suite exercises a 380px-wide, at-most-480px-high layout with synthetic data, including native action popups opened through `OPEN_PANEL` without viewport emulation (empty, two-parameter and long-capture cases). Actual toolbar gesture and OS placement remain manual checks.
-- [ ] Check the three-part popup: a compact logo/name/settings header, independently scrolling content, and a footer containing the active button and send result. With no templates, retain the brand and setup action without blank feedback space. Loading failures show a distinct recovery task; retry must not send requests or modify templates. Options, popup and injected feedback use only three computed font sizes: 10px for metadata/help, 12px for body/fields/labels/small actions, and 14px for titles/primary actions. Explicit body sizing overrides Chrome's injected 75% extension-page font; name, URL and method labels must match their input values at 12px. Existing session results remain accessible. Verify the active Chrome locale, pre-send validation, amber accepted/unconfirmed results, authorization guidance and the single explicit repeat action.
-- [ ] Every action includes a Lucide icon, including setup, retry, edit, repeat, save, delete, reorder, rule test and variable insertion. Button labels use CSS uppercase, except case-sensitive variable syntax and user-authored template/rule content. Translation updates must preserve icons. Check long translated labels and narrow settings layouts. E2E inspects computed font sizes, including hidden panels and the page-feedback shadow root, rather than relying on stylesheet literals.
+- [ ] Check the three-part popup: a compact logo/name/version/settings header, independently scrolling content, and a footer containing the active button and send result. With no templates, retain the brand and setup action without blank feedback space. Loading failures show a distinct recovery task; retry must not send requests or modify templates. Options, popup and injected feedback use canonical Basalt `rem` typography tiers (11px/12px/13px/14px/15px/18px/24px at 16px root; never below 11px). Explicit body sizing overrides Chrome's injected 75% extension-page font while respecting OS/browser text scaling; name, URL and method labels match their input values at 14px. Existing session results remain accessible. Verify the active Chrome locale (`<html lang>`), pre-send validation, inline form validation (including expanding collapsed Advanced details), native delete confirmation dialog, amber accepted/unconfirmed results, authorization guidance, Forced Colors Mode, and the single explicit repeat action.
+- [ ] Every action includes a Lucide icon, including setup, retry, edit, repeat, save, delete, cancel, reorder, rule test and variable insertion. Buttons use sentence-case labels (uppercase reserved for compact eyebrow/section headers), while variable buttons preserve literal case. Translation updates must preserve icons. Check long translated labels and narrow settings layouts. E2E inspects computed font sizes, including hidden panels and the closed page-feedback shadow root, rather than relying on stylesheet literals.
 - [ ] Opening a fresh popup or **Preview send** must not show a previous result or a held duplicate capture. Only this popup's sends populate its footer; unrelated session writes must not replace it. **Latest send**, notification clicks and page-feedback viewing explicitly open `?view=last`, preserving access to session results without automatically sending again.
 
 Popup, options and page-feedback icons inline complete selected Lucide SVGs,

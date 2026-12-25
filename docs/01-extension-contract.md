@@ -60,7 +60,7 @@ Uses `chrome.scripting.executeScript()` to inject `extractPageContext()` from `s
 | background | `src/background.js` | Service worker orchestration |
 | pagecontext | `src/pagecontext.js` | Page metadata extraction (injected) |
 | i18n | `src/i18n.js` | `applyI18n()` + `t()` helpers |
-| theme | `src/theme.js` | Theme switching (system/light/dark) |
+| theme | `src/theme.js` / `src/theme-boot.js` | Theme switching (system/light/dark) and pre-paint FOUC bootstrap |
 | popup | `src/popup/` | Main popup UI |
 | options | `src/options/` | Full-page options editor |
 
@@ -84,7 +84,7 @@ Uses `chrome.scripting.executeScript()` to inject `extractPageContext()` from `s
 
 ### Version Source of Truth
 
-`manifest.json` → `"version"` field. Displayed below the options sidebar signature and beside the popup title via `chrome.runtime.getManifest().version`.
+`manifest.json` → `"version"` field. Displayed in the options sidebar header beside the Hooky title and beside the popup title via `chrome.runtime.getManifest().version`.
 
 ### Release Checklist
 
@@ -106,8 +106,7 @@ Uses `chrome.scripting.executeScript()` to inject `extractPageContext()` from `s
 
 ## Design Notes
 
-- Primary theme: wisteria purple; native CSS variables in `src/ui.css`
-- Shared compact controls, system fonts, and responsive options workspace
-- Select dropdowns use custom SVG polyline chevron with `appearance: none`
+- Visual system: pure native minimal CSS/JS replicating Basalt v3.8.0 (zero runtime dependencies) — matte neutral L0–L3 luminance ladder, Hooky purple accent pair, WCAG 1.4.11 control borders, 7-tier `rem` typography scale (`11px`–`24px`), continuous superellipse corners, tactile press detents, native `<dialog>` confirmation, `popover="manual"` toasts, and Forced Colors Mode support in `src/ui.css`
+- Select dropdowns use custom official Lucide SVG polyline chevron with `appearance: none` (falling back to `appearance: auto` in Forced Colors Mode)
 - Lightning icon for Quick Send target designation
-- `chrome.action.onClicked` only fires when `default_popup` is empty — dynamically set/cleared via `applyQuickSendMode()`
+- `manifest.json` keeps `"default_popup": ""` so `chrome.action.onClicked` always fires; `openPanel()` in `src/feedback.js` temporarily sets `popup` to open the panel and clears it back to `""` in `finally`

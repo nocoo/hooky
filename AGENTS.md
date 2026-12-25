@@ -18,7 +18,7 @@ Docs: [README](README.md) · [Contract](docs/01-extension-contract.md) · [TESTI
 - GET/DELETE use query params; POST/PUT/PATCH use JSON; custom headers reject redirects and stay masked; keep 20s timeout and 8 KiB / 3s receipt caps.
 - Session storage keeps summaries/fingerprints only (never raw bodies/credentials); repeat captures stay in worker memory for <= 60s.
 - Extract page context on demand via `activeTab`/`executeScript`; collect `{{page.text}}` only when referenced; popup-only send/inspect.
-- Preserve ten i18n locales, wisteria theme CSS vars, compact controls, and Quick Send `default_popup`/`onClicked` icon behavior.
+- Preserve ten i18n locales, pure native minimal Basalt v3.8.0 CSS/JS styling (zero `@nocoo/basalt` dependency), compact controls, and Quick Send `default_popup`/`onClicked` icon behavior.
 - Keep [materials](materials/README.md) originals; set DOM fixtures before importing popup/options (`vi.resetModules()`); E2E handles CORS `OPTIONS`.
 - Releases require authorization: sync versions/`CHANGELOG.md`, verify, build ZIP, tag/GitHub Release, and upload manually to Chrome Web Store.
 

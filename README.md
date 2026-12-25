@@ -14,9 +14,9 @@ Hooky 是一个 Chrome 扩展，用于保存 Webhook 模板，并在浏览网页
 
 模板、规则和外观设置保存在浏览器本地。请求由扩展发送到你配置的地址，页面数据是否进入请求取决于参数模板。扩展无需账号，接收请求的 Webhook 服务需要自行准备。
 
-## v2.3.2
+## v2.4.0
 
-新增 `{{page.text}}`，把当前页面已渲染的全文纯文本放入 Webhook 参数。弹窗、右键菜单和 Quick Send 均支持；仅在所选模板引用该变量时采集，无需新增权限。包含导航、正文和页脚，不会自动加载更多内容或静默截断。发送前请检查敏感信息，长页面建议使用 POST。保留现有模板、规则和发送反馈；Chrome Web Store 上传和审核仍需单独进行。
+全面升级界面为原生极简 Basalt v3.8.0 哑光风格（零运行时依赖、亮/暗 L0–L3 表面层级、Hooky 品牌紫高对比度 Token、11–24px `rem` 字号阶梯、原生 `<dialog>` 确认与 `popover="manual"` 提示），补齐多语言 `<html lang>`、键盘焦点与无障碍高对比度模式，并收窄主机权限至 `http://*/*` 与 `https://*/*`、启用扩展页 Trusted Types CSP 与闭式 Shadow DOM 页面反馈隔离。继续完整支持 `{{page.text}}` 按需全文采集与既有模板/规则兼容；Chrome Web Store 上传和审核仍需单独进行。
 
 | 适用范围 | 行为 |
 | --- | --- |
@@ -82,7 +82,7 @@ GET、DELETE 把参数放入查询字符串；POST、PUT、PATCH 发送 JSON 对
 }
 ```
 
-权限包括页面上下文读取、脚本注入、本地存储、右键菜单，以及向自定义地址发送请求所需的 `<all_urls>` 主机权限。页面上下文在用户触发操作时读取；详见[隐私说明](PRIVACY.md)。
+权限包括页面上下文读取、脚本注入、本地存储、右键菜单，以及向自定义 HTTP/HTTPS 地址发送请求所需的 `http://*/*`、`https://*/*` 主机权限。页面上下文在用户触发操作时读取；详见[隐私说明](PRIVACY.md)。
 
 ## 开发
 
@@ -134,14 +134,15 @@ bunx puppeteer browsers install chrome
 | Chrome Extensions Manifest V3 | Service worker、工具栏、页面脚本和右键菜单 |
 | chrome.storage.local | 模板、规则和外观设置 |
 | Fetch API | 发送 Webhook 请求 |
-| Vitest / jsdom | 单元测试和 DOM 测试 |
+| Bun test / jsdom | 单元测试和 DOM 测试 |
 | Puppeteer | 浏览器端到端测试 |
 
 ## 文档
 
 - [隐私说明](PRIVACY.md)
 - [版本记录](CHANGELOG.md)
-- [v2.3.2 测试与人工验收](TESTING.md)
+- [v2.4.0 测试与人工验收](TESTING.md)
+- [Chrome Web Store 上架说明](CHROMEWEBSTORE.md)
 - [请求参数处理](src/params.js)
 - [规则匹配](src/rules.js)
 

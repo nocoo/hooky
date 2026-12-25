@@ -22,7 +22,7 @@ if [ ! -f "$SOURCE" ]; then
 fi
 
 # All unique sizes needed (sorted, deduplicated)
-SIZES=(16 24 32 48 64 96 128 256)
+SIZES=(16 32 48 64 96 128 256)
 
 echo "Source: $SOURCE ($(sips -g pixelWidth "$SOURCE" 2>/dev/null | tail -1 | awk '{print $2}')px)"
 echo "Output: $ICON_DIR"

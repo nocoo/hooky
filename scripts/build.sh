@@ -14,8 +14,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 
-# Read version from manifest.json
-VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$ROOT_DIR/manifest.json','utf8')).version)")
+# Read version from manifest.json safely without shell interpolation inside JS
+VERSION=$(ROOT_DIR="$ROOT_DIR" node -e 'const fs = require("node:fs"); const path = require("node:path"); console.log(JSON.parse(fs.readFileSync(path.join(process.env.ROOT_DIR, "manifest.json"), "utf8")).version);')
 OUTFILE="$DIST_DIR/hooky-${VERSION}.zip"
 
 echo "📦 Packaging Hooky v${VERSION}"
@@ -32,6 +32,9 @@ zip -r "$OUTFILE" \
   _locales/ \
   src/ \
   -x "src/icons/icon.svg" \
+  -x "*/.DS_Store" \
+  -x "*/Thumbs.db" \
+  -x "*.map" \
   > /dev/null
 
 # Report
