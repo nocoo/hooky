@@ -1,12 +1,13 @@
 Hooky — Your page. In motion.
 
-Send a link to your reading list, capture a selection for your knowledge system, or trigger your own workflow without leaving Chrome. You choose the webhook. Hooky brings the page context.
+Send a link to your reading list, capture a selection or full rendered page text for your knowledge system, or trigger your own workflow without leaving Chrome. You choose the webhook. Hooky brings the page context.
 
-WHAT'S NEW IN 2.1
+WHAT'S NEW IN 2.4
 
-Clearer feedback comes to every send: the popup, Quick Send, and the right-click menu share request states, persistent toolbar badges, and a latest-result panel for the browser session. Page feedback makes results easier to notice. Open the panel or latest result without triggering another Quick Send rule. Identical requests already in progress share one send.
-
-Configure advanced capabilities separately for each webhook: custom request headers, a send UUID, a small response receipt, JSON fields and a business success condition, and a warning for recently completed duplicate requests. These options stay off until configured.
+• Clean matte workspace and compact send panel redesigned for clarity in both light and dark themes, with full keyboard, screen-reader, and high-contrast support.
+• Opt-in full-page rendered text via {{page.text}} — collected only when the selected template references it, with no extra permissions.
+• Tighter browser security: host access narrowed to HTTP and HTTPS only, stricter extension security policy, and isolated on-page status cards that stay separate from host pages.
+• Inline form validation, native delete confirmation dialogs, and faster previews for large captures.
 
 MAKE A TEMPLATE. USE IT AGAIN.
 
@@ -21,6 +22,7 @@ Use these variables in parameter or header values:
 • {{page.url}} — page URL
 • {{page.title}} — page title
 • {{page.selection}} — selected text
+• {{page.text}} — rendered plain text of the current top-level page (collected only when used)
 • {{page.meta.description}} — description metadata
 • {{page.meta.og:title}} — Open Graph title
 • {{page.meta.og:description}} — Open Graph description
@@ -35,7 +37,7 @@ Optional response reading retains up to 8 KiB of text or JSON, for up to 3 secon
 
 HTTP success alone does not prove durable storage. Lost responses remain unconfirmed; Hooky does not retry automatically. A send UUID enables receiver-supported idempotency; the receiver must implement it.
 
-Completed duplicate protection is optional per webhook, with a 1–300 second window. A repeated request shows the previous result. Review the held capture and choose Send anyway to send it again with a new UUID. The capture is available briefly in background memory and disappears when the worker stops.
+Completed duplicate protection is optional per webhook, with a 1–300 second window. A repeated request shows the previous result. Review the held capture and choose Send anyway to send it again with a new UUID. The capture stays briefly in memory for up to 60 seconds and is never written to disk.
 
 ONE CLICK WHEN THE PAGE MATCHES
 
@@ -43,18 +45,18 @@ Quick Send rules choose a template on your toolbar click. Match page URL or titl
 
 Templates also appear in the Hooky context menu. Choose one to send page context or selected text. Optionally enable desktop notifications for errors and unconfirmed outcomes, or for all results. Notifications show only the template name and generic status.
 
-SMALL BY DESIGN
+PRIVATE AND LIGHTWEIGHT
 
-Native JavaScript and local assets. No account, analytics, publisher relay, or cloud sync. Templates, headers, rules, and preferences stay in local browser storage. Page context is read on demand; requests go to your endpoint. Session results and opted-in receipts clear when Chrome clears the extension session. The receiving service controls data after delivery.
+Runs entirely locally with zero external runtime dependencies. No account, analytics, publisher relay, or cloud sync. Templates, headers, rules, and preferences stay in local browser storage. Page context is read on demand; requests go directly to your endpoint. Session results and opted-in receipts clear when Chrome clears the extension session. The receiving service controls data after delivery.
 
 SET UP IN A MINUTE
 
 1. Open Settings and create a webhook template.
-2. Enter your endpoint, method, and parameters.
+2. Enter your HTTP or HTTPS endpoint, method, and parameters.
 3. Add page variables and any optional endpoint settings, then save.
 4. Open a webpage, review the values, and send.
 
-You provide a compatible webhook or automation endpoint. Hooky does not provide service accounts or full-page text extraction.
+You provide a compatible webhook or automation endpoint. Hooky does not provide hosted accounts or cloud relays.
 
 Available in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish, Brazilian Portuguese, and Russian. The interface follows Chrome's language. Requires Chrome 127 or later. Existing templates and rules remain compatible.
 

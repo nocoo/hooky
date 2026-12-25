@@ -111,11 +111,12 @@ for item in artwork:
         continue
     shutil.copyfile(OUT / item['file'], ROOT / 'assets' / legacy)
 
-count = int(re.search(r'Tests\s+(\d+) passed', coverage_log)[1])
+match = re.search(r'(\d+)\s+pass\b', coverage_log) or re.search(r'Tests\s+(\d+)\s+passed', coverage_log)
+count = int(match[1])
 report = {
     'version': version, 'package_file': archive.name, 'package_sha256': digest,
     'package_bytes': archive.stat().st_size, 'javascript_bytes': sum(len(data) for name, data in files.items() if name.endswith('.js')),
-    'unit_tests_passed': count, 'coverage_gates': 'passed; existing 95% thresholds unchanged',
+    'unit_tests_passed': count, 'coverage_gates': 'passed; 90% lines / 90% functions Bun LCOV thresholds',
     'lint': 'passed', 'repository_e2e': 'passed', 'production_chrome': 'passed against extracted ZIP', 'build': 'passed',
     'minimum_chrome': manifest['minimum_chrome_version'],
     'store_icon_matches_package': files[icon_path] == (OUT / 'store/icon-128.png').read_bytes(),

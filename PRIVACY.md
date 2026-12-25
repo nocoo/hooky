@@ -1,6 +1,6 @@
 # Privacy Policy — Hooky
 
-Last updated: December 25, 2026 · v2.4.0
+Last updated: December 25, 2026 · v2.4.1
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Hooky sends user-configured webhook requests using context from the current brow
 
 ## Local data
 
-Webhook templates, endpoint URLs, parameter values, custom request headers, rules, and theme preferences are stored in `chrome.storage.local`. They are not synced by Hooky and are removed when the extension is uninstalled. Template values may contain information you enter, including credentials; local extension storage is not a password vault. Header values are hidden until explicitly revealed in settings and are always masked in request previews. Manual edits in the send panel are used for that send without changing the saved template.
+Webhook templates, endpoint URLs, parameter values, custom request headers, rules, and theme preferences are stored in `chrome.storage.local`. A non-sensitive `"light"` or `"dark"` theme hint is also mirrored in extension `localStorage` (`hooky-theme`) solely to apply the chosen theme before first paint. They are not synced by Hooky and are removed when the extension is uninstalled. Template values may contain information you enter, including credentials; local extension storage is not a password vault. Header values are hidden until explicitly revealed in settings and are always masked in request previews. Manual edits in the send panel are used for that send without changing the saved template.
 
 `chrome.storage.session` holds the latest send summary globally and compact per-tab summaries (cleared when a tab closes): a random send ID, template ID and name, tab ID, entry point, timestamps, and request outcome. By default it does not contain request bodies, page selections, credentials, or response bodies. Chrome clears this session data on browser restart or extension reload, update, or disable. Background restarts preserve the summary; interrupted sends become unconfirmed and are not replayed.
 

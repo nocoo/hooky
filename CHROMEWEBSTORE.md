@@ -1,11 +1,11 @@
 # Chrome Web Store Listing — Hooky
 
-Release target: **v2.4.0** · Store URL: https://chromewebstore.google.com/detail/hooky/almccnkbhfhckimediabjimflnbfbeeo
+Release target: **v2.4.1** · Store URL: https://chromewebstore.google.com/detail/hooky/almccnkbhfhckimediabjimflnbfbeeo
 
 ## Listing Copy
 
 - **Name**: Hooky
-- **Short description** (114 / 132 chars):
+- **Short description** (128 / 132 chars):
   `Send page context to webhooks with clear feedback, reusable templates, and optional headers and receipts. A product of hexly.ai.`
 - **Category**: Productivity
 - **Languages**: `en`, `zh_CN`, `zh_TW`, `ja`, `ko`, `fr`, `de`, `es`, `pt_BR`, `ru`

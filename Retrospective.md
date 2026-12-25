@@ -2,6 +2,12 @@
 
 Accident narratives and original lessons. Historical instructions below describe their time; the current handbook and its local-isolation contract take precedence.
 
+## 2026-12-25: Unreset `<dialog>.returnValue` and unverified CHANGELOG security claim in v2.4.0
+
+Replacing `window.confirm()` with a native `<dialog>` left `confirmDialog.returnValue` set to `"confirm"` across reopenings. On Chrome 127–133 (before CloseWatcher `requestClose("")`) and on programmatic `dialog.close()` without arguments, reopening the dialog and cancelling left `returnValue === "confirm"`, silently deleting the next template. Separately, `v2.4.0` `CHANGELOG.md` claimed `event.isTrusted` verification on page-feedback clicks even though `src/feedback.js` had not landed the guard.
+
+Reset `dialog.returnValue = ""` both before `showModal()` and immediately after reading it in `close`, and assert in E2E that `returnValue` is empty while the reopened dialog is open (not only after pressing Escape on newer Chrome). Never write a security invariant into `CHANGELOG.md` without an explicit failing-first test proving the runtime rejects the untrusted path.
+
 ## 2026-10-27: Full-text browser fixture stalled in a background tab
 
 While adding the page.text scenario, I opened the article tab before interacting with the settings tab. The first browser run completed 84 checks, then failed with a Runtime.callFunctionOn protocol timeout before the new scenario's first assertion. Creating the article only after finishing settings interactions removed the stall; the full suite then passed 171 checks without raising timeouts. I also corrected the insertion fixture to provide a parameter key, because unnamed rows are intentionally excluded from request previews. Keep the page under UI interaction active, create subsequent tabs only when needed, and configure complete key/value rows before asserting request contents. The failed run used a temporary extension/profile and a loopback receiver; no live webhook or user profile was involved.

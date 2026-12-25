@@ -60,7 +60,7 @@
     ],
     [
       "Which page data can I use?",
-      "URL, title, selected text, description metadata, and Open Graph title, description, and image URL. Missing values become empty strings. Hooky does not extract the complete page body."
+      "URL, title, selected text, description metadata, Open Graph title, description, and image URL, plus opt-in rendered page text via {{page.text}} when your template references it. Missing values become empty strings."
     ],
     [
       "Does success mean my data is stored?",

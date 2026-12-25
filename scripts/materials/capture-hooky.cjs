@@ -54,12 +54,13 @@ const demo = require(path.join(source, 'demo.json'));
     assert(await popup.$eval('#params-preview', element => [...element.querySelectorAll('textarea')].some(field => field.value === 'Good tools give your attention back.')));
     await popup.screenshot({path:path.join(captures, 'hooky-popup-light.png'), fullPage:true});
 
+    await popup.goto(popupUrl + '?view=last');
     await popup.evaluate(async ({receipt}) => {
       const time = Date.UTC(2026, 8, 16, 4, 0, 0);
       await chrome.storage.session.set({hookyLastResult:{id:'21453039-1c57-4b75-8957-0d12e33917bc', templateId:'reading', name:'Knowledge inbox', tabId:null, source:'popup', state:'success', ok:true, status:201, httpOk:true, business:'matched', startedAt:time, finishedAt:time, receipt:{text:JSON.stringify(receipt), format:'json', message:receipt.message, receiptId:receipt.id}}});
     }, demo);
     await popup.waitForFunction(() => !document.getElementById('last-result').hidden);
-    await popup.click('#last-response > summary');
+    await popup.click('#result-details > summary');
     await (await popup.$('#last-result')).screenshot({path:path.join(captures, 'hooky-result-light.png')});
     assert.deepEqual(errors, []);
 
