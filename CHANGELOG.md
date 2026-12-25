@@ -5,6 +5,39 @@ All notable changes to Hooky will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-25
+
+### Added
+
+- Native zero-dependency Basalt visual system across popup, settings, and on-page feedback (`@layer`, L0–L3 matte light/dark luminance ladder, WCAG-verified purple accent tokens, superellipse continuous corners, logical properties, `@container` responsive layout, Forced Colors Mode, and coarse-pointer hit targets).
+- FOUC-free theme bootstrapping (`src/theme-boot.js`), `<meta name="color-scheme">` synchronization, cross-view theme updates, and user-theme support for on-page status cards.
+- Native `<dialog>` delete confirmation with safe Cancel autofocus, `popover="manual"` toast transitions, `<form>` Enter submission, inline `aria-invalid`/`aria-describedby` validation, automatic expansion of collapsed `<details>` on validation errors, and non-loopback `http://` custom-header warnings.
+- Persistent polite/assertive screen-reader announcers, localized `<html lang>` and status-card `lang`, skip-to-main navigation, focusable code regions, `<time datetime>`, and six new localization strings across all 10 locales.
+- Chrome Web Store submission guide (`CHROMEWEBSTORE.md`) with single-purpose summary, permission justifications, data-use disclosure, and compliance certifications.
+
+### Changed
+
+- Narrow `host_permissions` from `<all_urls>` to `["http://*/*", "https://*/*"]`.
+- Refactor MV3 service worker and UI promise chains to `async/await`, replace `innerHTML`/`insertAdjacentHTML` sinks with `<template>` icon clones and `replaceChildren(...nodes)`, and migrate sidebar items to semantic `<li><button>` with `aria-current="true"`.
+- Optimize request preview generation with a single-pass payload builder, lazy rendering while collapsed, and input debouncing for large `{{page.text}}` captures.
+- Short-circuit Quick Send before injecting page extraction when no enabled rules exist, and restrict `og:*` metadata capture to the documented `og:title`, `og:description`, and `og:image` properties.
+- Harden `scripts/build.sh` archive exclusions, remove the unused `src/icons/icon24.png`, and sync `PRIVACY.md`, `TESTING.md`, `docs/01-extension-contract.md`, `README.md`, `docs/README.en.md`, and `materials/source/copy.json` to `v2.4.0`.
+- Remove unused `basic-ftp` dependency and obsolete lockfile overrides (#185), and upgrade `puppeteer` to `26.3.0` (#175).
+
+### Fixed
+
+- Serialize context-menu rebuilds in `onInstalled`/`onStartup` and skip redundant `storage.onChanged` rebuilds to prevent service-worker wake races and duplicate-ID errors; omit blank-URL templates from context menus and surface `invalidEndpoint` feedback if triggered.
+- Bind `chrome.notifications.onClicked` idempotently on `chrome.permissions.onAdded` so runtime notification grants work before service-worker restart.
+- Restore keyboard focus across template switching, row removal, rule reordering, dialog dismissal, and save states; fix disabled-button hover transitions, focus-ring clipping, sticky-footer focus obstruction, reduced-motion spinner behavior, and rem-based text scaling.
+- Clear `duplicates.js` 60-second timers on delete/prune, sync duplicate cache on session storage changes, strip receipts and skip `null` tab keys in `hookyResult:<tabId>`, clean up tab result keys on `chrome.tabs.onRemoved`, remove the legacy `"webhook"` storage key after migration, and probe EOF on exact 8 KiB responses without false truncation.
+- Guard `OPEN_PANEL` messages against external senders and add error boundaries around async settings actions.
+
+### Security
+
+- Enforce a strict `content_security_policy.extension_pages` policy with `require-trusted-types-for 'script'; trusted-types 'none'`.
+- Isolate on-page status feedback in a closed Shadow DOM with isolated-world state, `event.isTrusted` verification, and no Light DOM `send.id` exposure or predictable element IDs.
+- Guard `resolvePath()` and `matchRule()` with `Object.hasOwn()`, allowlist rule fields with bounded regex/input lengths, and reject embedded credentials (`user:pass@`) in webhook URLs during preflight.
+
 ## [2.3.2] - 2026-12-19
 
 ### Changed
@@ -192,6 +225,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Version display in sidebar header from `manifest.json`
 - Privacy policy documenting all permission usage
 
+[2.4.0]: https://github.com/nocoo/hooky/releases/tag/v2.4.0
+[2.3.2]: https://github.com/nocoo/hooky/releases/tag/v2.3.2
+[2.3.1]: https://github.com/nocoo/hooky/releases/tag/v2.3.1
+[2.3.0]: https://github.com/nocoo/hooky/releases/tag/v2.3.0
 [2.2.3]: https://github.com/nocoo/hooky/releases/tag/v2.2.3
 [2.2.2]: https://github.com/nocoo/hooky/releases/tag/v2.2.2
 [2.2.1]: https://github.com/nocoo/hooky/releases/tag/v2.2.1
