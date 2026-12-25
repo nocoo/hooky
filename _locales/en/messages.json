@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Check this webhook's credentials in settings before sending again."
+  },
+  "removeHeader": {
+    "message": "Remove header"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "skipToMain": {
+    "message": "Skip to main content"
+  },
+  "ruleDisabled": {
+    "message": "Disabled"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Custom headers are sent unencrypted over plain HTTP. Prefer HTTPS when sending credentials."
+  },
+  "deleteTemplateTitle": {
+    "message": "Delete webhook"
   }
 }

@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "다시 보내기 전에 설정에서 이 Webhook의 인증 정보를 확인하세요."
+  },
+  "removeHeader": {
+    "message": "헤더 제거"
+  },
+  "cancel": {
+    "message": "취소"
+  },
+  "skipToMain": {
+    "message": "본문으로 건너뛰기"
+  },
+  "ruleDisabled": {
+    "message": "비활성화됨"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "사용자 지정 헤더가 암호화되지 않은 HTTP로 전송됩니다. 자격 증명이 포함된 경우 HTTPS를 권장합니다."
+  },
+  "deleteTemplateTitle": {
+    "message": "Webhook 삭제"
   }
 }

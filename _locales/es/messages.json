@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Revisa las credenciales de este webhook en la configuración antes de volver a enviar."
+  },
+  "removeHeader": {
+    "message": "Eliminar encabezado"
+  },
+  "cancel": {
+    "message": "Cancelar"
+  },
+  "skipToMain": {
+    "message": "Ir al contenido principal"
+  },
+  "ruleDisabled": {
+    "message": "Desactivada"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Los encabezados personalizados se envían sin cifrar por HTTP. Prefiere HTTPS para credenciales."
+  },
+  "deleteTemplateTitle": {
+    "message": "Eliminar webhook"
   }
 }

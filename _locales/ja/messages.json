@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "再送信する前に、設定でこの Webhook の認証情報を確認してください。"
+  },
+  "removeHeader": {
+    "message": "ヘッダーを削除"
+  },
+  "cancel": {
+    "message": "キャンセル"
+  },
+  "skipToMain": {
+    "message": "メインコンテンツへスキップ"
+  },
+  "ruleDisabled": {
+    "message": "無効"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "カスタムヘッダーは暗号化されない HTTP で送信されます。認証情報を含む場合は HTTPS の使用を推奨します。"
+  },
+  "deleteTemplateTitle": {
+    "message": "Webhook を削除"
   }
 }

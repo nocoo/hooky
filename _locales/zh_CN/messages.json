@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "再次发送前，请在设置中检查此 Webhook 的凭据。"
+  },
+  "removeHeader": {
+    "message": "移除请求头"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "skipToMain": {
+    "message": "跳至主要内容"
+  },
+  "ruleDisabled": {
+    "message": "已禁用"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "自定义请求头将通过明文 HTTP 发送。包含凭据时建议使用 HTTPS。"
+  },
+  "deleteTemplateTitle": {
+    "message": "删除 Webhook"
   }
 }

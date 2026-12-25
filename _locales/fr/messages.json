@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Vérifiez les identifiants de ce webhook dans les paramètres avant de renvoyer."
+  },
+  "removeHeader": {
+    "message": "Supprimer l’en-tête"
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "skipToMain": {
+    "message": "Aller au contenu principal"
+  },
+  "ruleDisabled": {
+    "message": "Désactivée"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Les en-têtes personnalisés sont envoyés en clair sur HTTP. Préférez HTTPS pour les identifiants."
+  },
+  "deleteTemplateTitle": {
+    "message": "Supprimer le webhook"
   }
 }

@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Prüfe vor dem erneuten Senden die Zugangsdaten dieses Webhooks in den Einstellungen."
+  },
+  "removeHeader": {
+    "message": "Header entfernen"
+  },
+  "cancel": {
+    "message": "Abbrechen"
+  },
+  "skipToMain": {
+    "message": "Zum Hauptinhalt springen"
+  },
+  "ruleDisabled": {
+    "message": "Deaktiviert"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Benutzerdefinierte Header werden unverschlüsselt über HTTP gesendet. Verwenden Sie HTTPS für Zugangsdaten."
+  },
+  "deleteTemplateTitle": {
+    "message": "Webhook löschen"
   }
 }

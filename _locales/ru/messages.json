@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Проверьте учётные данные вебхука в настройках перед повторной отправкой."
+  },
+  "removeHeader": {
+    "message": "Удалить заголовок"
+  },
+  "cancel": {
+    "message": "Отмена"
+  },
+  "skipToMain": {
+    "message": "Перейти к основному содержимому"
+  },
+  "ruleDisabled": {
+    "message": "Отключено"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Пользовательские заголовки передаются по открытому HTTP без шифрования. Для учётных данных используйте HTTPS."
+  },
+  "deleteTemplateTitle": {
+    "message": "Удалить вебхук"
   }
 }

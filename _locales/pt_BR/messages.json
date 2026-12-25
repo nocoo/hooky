@@ -460,5 +460,23 @@
   },
   "popupCheckAuthorization": {
     "message": "Verifique as credenciais deste webhook nas configurações antes de enviar novamente."
+  },
+  "removeHeader": {
+    "message": "Remover cabeçalho"
+  },
+  "cancel": {
+    "message": "Cancelar"
+  },
+  "skipToMain": {
+    "message": "Ir para o conteúdo principal"
+  },
+  "ruleDisabled": {
+    "message": "Desativada"
+  },
+  "insecureHttpHeadersWarning": {
+    "message": "Cabeçalhos personalizados são enviados sem criptografia via HTTP. Prefira HTTPS para credenciais."
+  },
+  "deleteTemplateTitle": {
+    "message": "Excluir webhook"
   }
 }

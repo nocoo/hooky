@@ -19,6 +19,7 @@ const DOM_GLOBALS = [
   "location",
   "navigator",
   "history",
+  "localStorage",
   "DOMParser",
   "Document",
   "Element",

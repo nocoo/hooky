@@ -1,16 +1,26 @@
+export const THEME_STORAGE_KEY = "hooky-theme";
+
 /**
- * Theme module.
- *
- * Applies a theme preference to the document root element.
- * CSS uses [data-theme="dark"] / [data-theme="light"] selectors,
- * falling back to @media (prefers-color-scheme) when no attribute is set ("system" mode).
+ * Apply a theme preference to the document root, color-scheme metadata,
+ * and a non-sensitive localStorage hint used by theme-boot.js before first paint.
  *
  * @param {string} theme - "system" | "light" | "dark"
  */
 export function applyTheme(theme) {
-  if (theme === "light" || theme === "dark") {
-    document.documentElement.setAttribute("data-theme", theme);
-  } else {
+  const mode = theme === "light" || theme === "dark" ? theme : "system";
+  if (mode === "system") {
     document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", mode);
+  }
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute("content", mode === "system" ? "light dark" : mode);
+  }
+  try {
+    if (mode === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch {
+    /* Ignore storage failures in restricted contexts. */
   }
 }
