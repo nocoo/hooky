@@ -5,6 +5,22 @@ All notable changes to Hooky will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] - 2026-12-25
+
+### Fixed
+
+- Reset `<dialog id="confirm-dialog">` `returnValue` before opening and after closing so cancelling with Escape or programmatic `close()` after a prior confirmation never deletes another template.
+- Wire exact field-level inline validation (`response-message-path`, `response-id-path`, `response-success-path`, `response-success-value`, and dynamic custom headers with `aria-describedby="headers-error"`), clear stale `aria-invalid` attributes and inline `.field-error` messages on edit/save, sync validity on blur, and avoid screen-reader focus vs. live-region collision on validation failures.
+- Fix dark-theme `<select>` chevron contrast (`#b3b3b3`), light-theme solid danger/primary button hover contrast, clickable disabled-rule sidebar item contrast, dark checkbox `accent-color` contrast, 2px `:focus-visible` outlines, Forced Colors borders on `.btn-remove` and shadow `.close`, RTL logical spacing and `:dir(rtl)` select arrow placement, coarse-pointer 44px touch targets, and `#rule-enabled` checkbox label sizing.
+- Gate disclosure/accordion transitions inside `prefers-reduced-motion: no-preference` and slow loading spinners to 6s under `prefers-reduced-motion: reduce`; mount permanent polite/assertive live regions inside page feedback without mutating `role`/`aria-live` across state updates, promote page feedback to Top Layer `popover="manual"` when available, and restore host focus on trusted close.
+- Defer collapsed popup request-preview formatting on initial open/template switch, eliminate duplicate `JSON.stringify` in `previewRequest()`, and debounce settings request-preview updates.
+- Restore keyboard focus after saving notification preferences and during popup duplicate-capture confirmation; add Escape dismissal and `role="region"` to settings toast, native `<form>` semantics to popup, `<dialog>::backdrop` transitions, untruncated template name display in expanded result details, `#no-rules` `hidden` consistency, header-specific placeholders/labels, and distinct accessible names for Add parameter / Add header buttons across all 10 locales.
+- Update `materials/source/site.json`, `materials/source/copy.json`, `assets/description-en.txt`, `CHROMEWEBSTORE.md`, `PRIVACY.md`, `scripts/materials/capture-hooky.cjs`, and `scripts/materials/build.py` to remove stale full-text denials, developer jargon, and legacy Vitest/DOM selectors.
+
+### Security
+
+- Enforce `event.isTrusted` verification on on-page status card `.view` and `.close` click handlers (correcting the v2.4.0 changelog omission).
+
 ## [2.4.0] - 2026-12-25
 
 ### Added
@@ -225,6 +241,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Version display in sidebar header from `manifest.json`
 - Privacy policy documenting all permission usage
 
+[2.4.1]: https://github.com/nocoo/hooky/releases/tag/v2.4.1
 [2.4.0]: https://github.com/nocoo/hooky/releases/tag/v2.4.0
 [2.3.2]: https://github.com/nocoo/hooky/releases/tag/v2.3.2
 [2.3.1]: https://github.com/nocoo/hooky/releases/tag/v2.3.1
