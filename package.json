@@ -32,12 +32,9 @@
     "url": "https://github.com/nocoo/hooky/issues"
   },
   "homepage": "https://github.com/nocoo/hooky#readme",
-  "overrides": {
-    "ws": "^8.23.0"
-  },
   "devDependencies": {
     "@types/chrome": "0.3.10",
     "jsdom": "31.3.0",
-    "puppeteer": "25.19.0"
+    "puppeteer": "26.3.0"
   }
 }

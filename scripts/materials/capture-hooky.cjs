@@ -12,7 +12,7 @@ const demo = require(path.join(source, 'demo.json'));
   const errors = [];
   const captures = path.join(source, 'captures');
   try {
-    const extensionId = await browser.installExtension(path.join(output, 'unpacked'));
+    const { id: extensionId } = await browser.installExtension(path.join(output, 'unpacked'));
     const base = `chrome-extension://${extensionId}/`;
     const options = await browser.newPage();
     options.on('pageerror', error => errors.push(error.message));

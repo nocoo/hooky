@@ -204,7 +204,7 @@ async function runTests() {
       ],
     });
 
-    const extensionId = await browser.installExtension(testExtensionPath);
+    const { id: extensionId } = await browser.installExtension(testExtensionPath);
     console.log(`  Extension ID: ${extensionId}`);
     assert(!!extensionId, "Extension loaded successfully");
     console.log(`  Browser: ${await browser.version()}`);
