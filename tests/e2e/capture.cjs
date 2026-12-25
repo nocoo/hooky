@@ -136,8 +136,14 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     "Settings: Basalt SidebarBrand version pill and maker link replace redundant slogans",
   );
   for (const theme of ["light", "dark"]) {
-    await options.evaluate((theme) => {
+    await options.evaluate(async (theme) => {
       document.documentElement.dataset.theme = theme;
+      await Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect.getTiming().iterations !== Infinity)
+          .map((animation) => animation.finished),
+      );
     }, theme);
     await options.setViewport({ width: 1440, height: 1000 });
     const violations = await options.evaluate(typographyViolations);

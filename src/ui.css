@@ -356,9 +356,7 @@
     box-shadow: var(--basalt-shadow-control);
     font-size: var(--basalt-text-base);
     line-height: var(--basalt-leading-body);
-    transition:
-      border-color var(--basalt-motion-fast) var(--basalt-motion-ease),
-      background-color var(--basalt-motion-fast) var(--basalt-motion-ease);
+    transition: border-color var(--basalt-motion-fast) var(--basalt-motion-ease);
   }
 
   select {
