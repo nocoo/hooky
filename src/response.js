@@ -3,14 +3,21 @@ export const RESPONSE_TIMEOUT = 3000;
 
 export function validateResponseConfig(config = {}) {
   if (config.enabled !== true) return;
-  for (const path of [config.messagePath, config.receiptPath, config.successPath]) {
+  for (const [field, path] of [
+    ["messagePath", config.messagePath],
+    ["receiptPath", config.receiptPath],
+    ["successPath", config.successPath],
+  ]) {
     if (
       path &&
       (typeof path !== "string" ||
         path.length > 200 ||
         path.split(".").some((key) => !key || key !== key.trim()))
-    )
-      throw new Error("invalidResponsePath");
+    ) {
+      const error = /** @type {Error & { field?: string }} */ (new Error("invalidResponsePath"));
+      error.field = field;
+      throw error;
+    }
   }
   if (config.successPath) {
     try {
@@ -21,7 +28,9 @@ export function validateResponseConfig(config = {}) {
       )
         throw new Error();
     } catch {
-      throw new Error("invalidSuccessValue");
+      const error = /** @type {Error & { field?: string }} */ (new Error("invalidSuccessValue"));
+      error.field = "successValue";
+      throw error;
     }
   }
 }

@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "Webhook を削除"
+  },
+  "addParamLabel": {
+    "message": "パラメータを追加"
+  },
+  "addHeaderLabel": {
+    "message": "ヘッダーを追加"
+  },
+  "headerKeyPlaceholder": {
+    "message": "ヘッダー名（例: Authorization）"
+  },
+  "headerValuePlaceholder": {
+    "message": "ヘッダー値（例: Bearer token）"
   }
 }

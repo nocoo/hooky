@@ -202,7 +202,6 @@
   .disclosure-icon {
     inline-size: var(--basalt-size-icon);
     block-size: var(--basalt-size-icon);
-    transition: transform var(--basalt-motion-fast) var(--basalt-motion-ease);
   }
 
   details[open] > summary > .disclosure-icon {
@@ -474,6 +473,13 @@
     margin-block-start: var(--basalt-space-lg);
   }
 
+  .result-full-name {
+    color: var(--basalt-foreground);
+    font-size: var(--basalt-text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
   #response-fields-summary {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -499,7 +505,19 @@
     color: var(--basalt-warning);
   }
 
+  @media (pointer: coarse) {
+    .text-action,
+    .popup-preview > summary,
+    .result-heading {
+      min-block-size: var(--basalt-size-touch);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .disclosure-icon {
+      transition: transform var(--basalt-motion-fast) var(--basalt-motion-ease);
+    }
+
     .task-state,
     .toast.visible,
     .last-result:not([data-state="sending"]) .result-status,
@@ -521,6 +539,14 @@
     .btn-primary:hover:not(:disabled) .send-icon,
     .task-action:hover:not(:disabled) .icon {
       transform: translateX(2px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .task-loading .icon,
+    .btn-send[aria-busy="true"] .sending-icon,
+    [data-tone="sending"] .result-sending {
+      animation: spin 6s linear infinite;
     }
   }
 

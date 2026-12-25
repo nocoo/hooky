@@ -90,9 +90,14 @@ export function showPageFeedback(
   };
 
   if (!state) {
+    const previousFocus =
+      document.activeElement && document.activeElement !== document.body
+        ? /** @type {HTMLElement} */ (document.activeElement)
+        : null;
     const mount = document.createElement("div");
     mount.style.cssText =
-      "position:fixed!important;inset-inline-end:20px!important;inset-block-end:20px!important;z-index:2147483647!important;max-inline-size:calc(100vw - 40px)!important;";
+      "position:fixed!important;inset:auto!important;inset-inline-end:20px!important;inset-block-end:20px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:visible!important;z-index:2147483647!important;max-inline-size:calc(100vw - 40px)!important;";
+    if (typeof mount.showPopover === "function") mount.popover = "manual";
     const root = mount.attachShadow({ mode: "closed" });
 
     const css = `
@@ -102,6 +107,7 @@ export function showPageFeedback(
       :host([data-theme="dark"]){color-scheme:dark;--shadow:inset 0 1px 0 0 rgb(255 255 255 / 0.06),0 4px 12px -2px rgb(0 0 0 / 0.4),0 16px 32px -8px rgb(0 0 0 / 0.5);--shadow-ctrl:inset 0 1px 0 0 rgb(255 255 255 / 0.05),0 1px 2px 0 rgb(0 0 0 / 0.32)}
       @supports (corner-shape:superellipse(1.6)){:host{--corner-shape:superellipse(1.6);--corner-scale:1.35}}
       *{box-sizing:border-box}
+      .sr-only{position:absolute;inline-size:1px;block-size:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
       section{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:12px;inline-size:360px;max-inline-size:calc(100vw - 40px);max-block-size:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;padding:16px;font-size:var(--font-md);line-height:1.45;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:calc(var(--radius-lg) * var(--corner-scale));corner-shape:var(--corner-shape);box-shadow:var(--shadow);overflow-wrap:anywhere}
       section[data-state="success"]{--state:light-dark(#197149,#6ad19d);--state-tint:light-dark(#e6f9ef,#1b3226)}
       section[data-state="failed"]{--state:light-dark(#ae1e1e,#eb7a7a);--state-tint:light-dark(#fdecec,#391818)}
@@ -111,26 +117,28 @@ export function showPageFeedback(
       .state-icon svg{display:none;inline-size:18px;block-size:18px}
       [data-state="success"] .check,[data-state="failed"] .cross,[data-state="unknown"] .warning,[data-state="sending"] .spinner{display:block}
       .body{min-inline-size:0}
-      .feedback-live{display:block}
+      .feedback-copy{display:block}
       small{display:block;color:var(--muted);font-size:var(--font-xs);font-weight:600;letter-spacing:.06em;line-height:1.45;text-transform:uppercase}
       strong{display:block;padding-inline-end:28px;margin-block:2px 4px;font-size:var(--font-base);font-weight:600;line-height:1.4;text-wrap:balance}
       p{margin:0 0 12px;color:var(--muted);font-size:var(--font-md);line-height:1.45;text-wrap:pretty}
       button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-block-size:28px;border:1px solid var(--ctrl-border);border-radius:calc(var(--radius-sm) * var(--corner-scale));corner-shape:var(--corner-shape);padding:4px 10px;font:500 var(--font-md)/1.35 inherit;background:var(--ctrl-bg);color:var(--fg);box-shadow:var(--shadow-ctrl);cursor:pointer;touch-action:manipulation;transition:background-color 120ms cubic-bezier(.22,1,.36,1),border-color 120ms cubic-bezier(.22,1,.36,1)}
       button:hover{background:var(--hover)}
-      button:focus-visible{outline:1px solid var(--primary);outline-offset:2px}
+      button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
       .view svg,.close svg{inline-size:14px;block-size:14px}
       .close{position:absolute;inset-inline-end:10px;inset-block-start:10px;inline-size:28px;min-block-size:28px;padding:0;border-color:transparent;background:transparent;box-shadow:none;color:var(--muted)}
       .close:hover{color:var(--fg);background:var(--hover)}
+      @media (pointer:coarse){button,.close{min-block-size:44px;min-inline-size:44px}}
       @media (prefers-reduced-motion:no-preference){
         section{animation:enter 180ms cubic-bezier(.25,1,.5,1)}
         .spinner{transform-origin:center;animation:spin 800ms linear infinite}
         button:active{transform:scale(.975)}
       }
+      @media (prefers-reduced-motion:reduce){.spinner{transform-origin:center;animation:spin 6s linear infinite}}
       @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
       @keyframes spin{to{transform:rotate(360deg)}}
       @media (forced-colors:active){
         section{border:1px solid CanvasText}
-        button{border:1px solid ButtonBorder}
+        button,.close{border:1px solid ButtonBorder}
         button:focus-visible{outline:2px solid Highlight}
       }
     `;
@@ -173,9 +181,8 @@ export function showPageFeedback(
     const body = document.createElement("div");
     body.className = "body";
 
-    const live = document.createElement("div");
-    live.className = "feedback-live";
-    live.setAttribute("aria-atomic", "true");
+    const copy = document.createElement("div");
+    copy.className = "feedback-copy";
 
     const brand = document.createElement("small");
     brand.lang = "en";
@@ -183,7 +190,19 @@ export function showPageFeedback(
 
     const title = document.createElement("strong");
     const text = document.createElement("p");
-    live.append(brand, title, text);
+    copy.append(brand, title, text);
+
+    const politeLive = document.createElement("div");
+    politeLive.className = "sr-only";
+    politeLive.setAttribute("role", "status");
+    politeLive.setAttribute("aria-live", "polite");
+    politeLive.setAttribute("aria-atomic", "true");
+
+    const assertiveLive = document.createElement("div");
+    assertiveLive.className = "sr-only";
+    assertiveLive.setAttribute("role", "alert");
+    assertiveLive.setAttribute("aria-live", "assertive");
+    assertiveLive.setAttribute("aria-atomic", "true");
 
     const view = document.createElement("button");
     view.type = "button";
@@ -196,7 +215,8 @@ export function showPageFeedback(
         ["path", { d: "m12 5 7 7-7 7" }],
       ]),
     );
-    view.addEventListener("click", () => {
+    view.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
       void chrome.runtime.sendMessage({ type: "OPEN_PANEL", showResult: true }).catch(() => {});
     });
 
@@ -210,31 +230,49 @@ export function showPageFeedback(
       ]),
     );
 
-    const removeMount = () => {
+    const removeMount = (restoreFocus = false) => {
       if (state.timer) clearTimeout(state.timer);
+      if (state.announceTimer) clearTimeout(state.announceTimer);
       state.timer = null;
+      state.announceTimer = null;
+      if (typeof mount.hidePopover === "function") {
+        try {
+          mount.hidePopover();
+        } catch {
+          /* Ignore popover teardown errors on detached mounts. */
+        }
+      }
       mount.remove();
       if (globalThis[STATE_KEY] === state) delete globalThis[STATE_KEY];
+      if (restoreFocus && state.previousFocus?.isConnected) {
+        state.previousFocus.focus({ preventScroll: true });
+      }
     };
-    close.addEventListener("click", removeMount);
+    close.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      removeMount(true);
+    });
 
-    body.append(live, view);
-    card.append(icon, body, close);
+    body.append(copy, view);
+    card.append(icon, body, close, politeLive, assertiveLive);
     root.appendChild(card);
 
     state = {
       mount,
       root,
       card,
-      live,
+      politeLive,
+      assertiveLive,
       title,
       text,
       viewLabel,
       close,
+      previousFocus,
       sendId: "",
       startedAt: 0,
       state: "",
       timer: null,
+      announceTimer: null,
       expired: false,
       removeMount,
     };
@@ -249,6 +287,13 @@ export function showPageFeedback(
 
     globalThis[STATE_KEY] = state;
     document.documentElement.appendChild(mount);
+    if (typeof mount.showPopover === "function") {
+      try {
+        mount.showPopover();
+      } catch {
+        /* Fallback to fixed positioning when Top Layer popover is unavailable. */
+      }
+    }
   }
 
   if (theme === "light" || theme === "dark") state.mount.setAttribute("data-theme", theme);
@@ -258,6 +303,10 @@ export function showPageFeedback(
     clearTimeout(state.timer);
     state.timer = null;
   }
+  if (state.announceTimer) {
+    clearTimeout(state.announceTimer);
+    state.announceTimer = null;
+  }
   state.expired = false;
   state.sendId = result.id;
   state.startedAt = result.startedAt;
@@ -266,13 +315,19 @@ export function showPageFeedback(
   const urgent = result.state === "failed" || result.state === "unknown";
   state.card.lang = locale || "en";
   state.card.dataset.state = result.state;
-  state.live.setAttribute("role", urgent ? "alert" : "status");
-  state.live.setAttribute("aria-live", urgent ? "assertive" : "polite");
   state.title.textContent = result.name;
   state.text.textContent = message;
   state.viewLabel.textContent = labels.view;
   state.close.setAttribute("aria-label", labels.close);
   state.close.title = labels.close;
+
+  state.politeLive.textContent = "";
+  state.assertiveLive.textContent = "";
+  const announcement = `${result.name}: ${message}`;
+  const liveNode = urgent ? state.assertiveLive : state.politeLive;
+  state.announceTimer = setTimeout(() => {
+    liveNode.textContent = announcement;
+  }, 0);
 
   if (result.state === "success") {
     const tokenId = result.id;

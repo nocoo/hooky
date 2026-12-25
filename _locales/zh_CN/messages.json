@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "删除 Webhook"
+  },
+  "addParamLabel": {
+    "message": "添加参数"
+  },
+  "addHeaderLabel": {
+    "message": "添加请求头"
+  },
+  "headerKeyPlaceholder": {
+    "message": "请求头名称（如 Authorization）"
+  },
+  "headerValuePlaceholder": {
+    "message": "请求头值（如 Bearer token）"
   }
 }

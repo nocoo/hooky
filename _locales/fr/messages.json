@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "Supprimer le webhook"
+  },
+  "addParamLabel": {
+    "message": "Ajouter un paramètre"
+  },
+  "addHeaderLabel": {
+    "message": "Ajouter un en-tête"
+  },
+  "headerKeyPlaceholder": {
+    "message": "Nom de l’en-tête (ex. Authorization)"
+  },
+  "headerValuePlaceholder": {
+    "message": "Valeur de l’en-tête (ex. Bearer token)"
   }
 }

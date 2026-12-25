@@ -73,7 +73,7 @@ export function isInsecureHttpUrl(url) {
   return host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]" && host !== "::1";
 }
 
-function buildPreparedWebhook(config, context, alreadyResolved = false) {
+function buildPreparedWebhook(config, context, alreadyResolved = false, serializeBody = true) {
   const { url, method, params } = config;
   const endpoint = URL.parse(url);
   if (
@@ -93,7 +93,7 @@ function buildPreparedWebhook(config, context, alreadyResolved = false) {
   let bodyObject;
   if (!QUERY_METHODS.has(method)) {
     bodyObject = buildRequestBody(params, context, alreadyResolved);
-    options.body = JSON.stringify(bodyObject);
+    if (serializeBody) options.body = JSON.stringify(bodyObject);
   }
   // URL fragments never reach the receiver and must not affect duplicate identity.
   return {
@@ -105,13 +105,18 @@ function buildPreparedWebhook(config, context, alreadyResolved = false) {
 
 /** Prepare once so the send guard compares exactly what will be sent. */
 export function prepareWebhook(config, context, alreadyResolved = false) {
-  const { url, options } = buildPreparedWebhook(config, context, alreadyResolved);
+  const { url, options } = buildPreparedWebhook(config, context, alreadyResolved, true);
   return { url, options };
 }
 
 /** Preview requests with all custom header values redacted, including nonstandard API keys. */
 export function previewRequest(config, context, alreadyResolved = false) {
-  const { url, options, bodyObject } = buildPreparedWebhook(config, context, alreadyResolved);
+  const { url, options, bodyObject } = buildPreparedWebhook(
+    config,
+    context,
+    alreadyResolved,
+    false,
+  );
   const lines = [`${options.method} ${url}`];
   for (const [name, value] of Object.entries(options.headers)) {
     lines.push(`${name}: ${name === "Content-Type" ? value : "••••"}`);

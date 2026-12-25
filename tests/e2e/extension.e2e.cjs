@@ -382,10 +382,7 @@ async function runTests() {
     assert(rulesManagerVisible, "Rules: Rules manager visible in right pane");
 
     // No rules message should be visible
-    const noRulesVisible = await rulesPage.$eval(
-      "#no-rules",
-      (el) => !el.classList.contains("hidden"),
-    );
+    const noRulesVisible = await rulesPage.$eval("#no-rules", (el) => !el.hidden);
     assert(noRulesVisible, "Rules: 'No rules' message shown initially");
 
     // Click + to add a new rule (button is in rules-manager)
@@ -423,9 +420,7 @@ async function runTests() {
     assert(ruleStatusText === "Saved!", "Rules: Rule saved successfully");
 
     // No-rules message should be hidden now
-    const noRulesHidden = await rulesPage.$eval("#no-rules", (el) =>
-      el.classList.contains("hidden"),
-    );
+    const noRulesHidden = await rulesPage.$eval("#no-rules", (el) => el.hidden);
     assert(noRulesHidden, "Rules: 'No rules' message hidden after adding rule");
 
     // Delete the rule (should not show confirmation dialog)
@@ -441,10 +436,7 @@ async function runTests() {
     assert(ruleItemsAfterDelete.length === 0, "Rules: Rules list empty after delete");
 
     // No-rules message should be visible again
-    const noRulesVisibleAgain = await rulesPage.$eval(
-      "#no-rules",
-      (el) => !el.classList.contains("hidden"),
-    );
+    const noRulesVisibleAgain = await rulesPage.$eval("#no-rules", (el) => !el.hidden);
     assert(noRulesVisibleAgain, "Rules: 'No rules' message shown after delete");
 
     // Switch back to webhooks panel

@@ -41,37 +41,39 @@
         </div>
       </section>
       <section id="webhook-panel" hidden>
-        <div class="template-select">
-          <label for="template-select" data-i18n="selectTemplate">Select a template</label>
-          <div class="template-control">
-            <span class="method-badge" id="method-badge">POST</span>
-            <select id="template-select"></select>
-          </div>
-        </div>
-        <div id="params-section">
-          <div id="params-preview" class="params-preview" role="group" data-i18n-aria-label="parameters" aria-label="Parameters"></div>
-        </div>
-        <div id="validation-error" class="validation-error" hidden>
-          <strong data-i18n="popupReviewTemplate">Check this template</strong>
-          <p id="validation-message"></p>
-        </div>
-        <details class="popup-preview" id="popup-preview-details">
-          <summary id="popup-preview-heading">
-            <svg class="icon disclosure-icon" data-lucide="chevron-right" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
-            <span data-i18n="requestPreview">Request preview</span>
-          </summary>
-          <div class="preview-content">
-            <div class="context-copy">
-              <span class="eyebrow" data-i18n="currentPage">Current page</span>
-              <strong id="page-title"></strong>
-              <small id="page-host"></small>
+        <form id="popup-form" novalidate>
+          <div class="template-select">
+            <label for="template-select" data-i18n="selectTemplate">Select a template</label>
+            <div class="template-control">
+              <span class="method-badge" id="method-badge">POST</span>
+              <select id="template-select"></select>
             </div>
-            <p class="field-caption" data-i18n="webhookUrl">Webhook URL</p>
-            <code id="url-display"></code>
-            <p class="hint" id="capture-hint" data-i18n="manualPasteHelp">Type or paste into a value. Changes apply to this send only.</p>
-            <pre class="code-scroll" role="region" tabindex="0" aria-labelledby="popup-preview-heading"><code id="popup-request-preview"></code></pre>
           </div>
-        </details>
+          <div id="params-section">
+            <div id="params-preview" class="params-preview" role="group" data-i18n-aria-label="parameters" aria-label="Parameters"></div>
+          </div>
+          <div id="validation-error" class="validation-error" hidden>
+            <strong data-i18n="popupReviewTemplate">Check this template</strong>
+            <p id="validation-message"></p>
+          </div>
+          <details class="popup-preview" id="popup-preview-details">
+            <summary id="popup-preview-heading">
+              <svg class="icon disclosure-icon" data-lucide="chevron-right" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+              <span data-i18n="requestPreview">Request preview</span>
+            </summary>
+            <div class="preview-content">
+              <div class="context-copy">
+                <span class="eyebrow" data-i18n="currentPage">Current page</span>
+                <strong id="page-title"></strong>
+                <small id="page-host"></small>
+              </div>
+              <p class="field-caption" data-i18n="webhookUrl">Webhook URL</p>
+              <code id="url-display"></code>
+              <p class="hint" id="capture-hint" data-i18n="manualPasteHelp">Type or paste into a value. Changes apply to this send only.</p>
+              <pre class="code-scroll" role="region" tabindex="0" aria-labelledby="popup-preview-heading"><code id="popup-request-preview"></code></pre>
+            </div>
+          </details>
+        </form>
       </section>
       <section id="duplicate-actions" class="task-state" hidden aria-labelledby="duplicate-title">
         <h2 id="duplicate-title" data-i18n="popupDuplicateTitle">This capture was already sent</h2>
@@ -99,7 +101,7 @@
           <svg class="icon" data-lucide="pencil" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></svg>
           <span data-i18n="popupEditWebhook">Edit webhook</span>
         </button>
-        <button type="button" id="send-btn" class="btn-primary btn-send" hidden aria-busy="false">
+        <button type="submit" form="popup-form" id="send-btn" class="btn-primary btn-send" hidden aria-busy="false">
           <svg class="icon send-icon" data-lucide="send" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg>
           <svg class="icon sending-icon" data-lucide="loader-circle" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
           <span id="send-label" data-i18n="send">Send</span>
@@ -141,6 +143,7 @@
               <time id="last-result-time"></time>
             </summary>
             <div class="result-detail-content">
+              <p id="last-result-full-name" class="result-full-name"></p>
               <p id="last-result-http" class="hint" hidden></p>
               <section id="last-response" hidden>
                 <p class="eyebrow" id="response-receipt-heading" data-i18n="responseReceipt">Response / receipt</p>

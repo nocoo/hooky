@@ -85,16 +85,21 @@ describe("official Lucide geometry", () => {
     state.removeMount();
   });
 
-  it("uses the official chevron for native selects", () => {
+  it("uses the official chevron for native selects in light and dark themes", () => {
     const css = readFileSync("src/ui.css", "utf8");
-    const encoded = css.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)[1];
-    const svg = decodeURIComponent(encoded).replace(
-      /stroke="#[0-9a-fA-F]{6}"/,
-      'stroke="currentColor"',
-    );
+    const matches = [...css.matchAll(/url\("data:image\/svg\+xml,([^"]+)"\)/g)];
+    expect(matches.length).toBeGreaterThanOrEqual(2);
+    const strokes = new Set();
     const parse = (text) => new DOMParser().parseFromString(text, "text/html").querySelector("svg");
-    expect(shape(parse(svg))).toEqual(
-      shape(parse(readFileSync("tests/fixtures/lucide/chevron-down.svg", "utf8"))),
-    );
+    const expected = shape(parse(readFileSync("tests/fixtures/lucide/chevron-down.svg", "utf8")));
+    for (const [, encoded] of matches) {
+      const decoded = decodeURIComponent(encoded);
+      const stroke = decoded.match(/stroke="(#[0-9a-fA-F]{6})"/)?.[1];
+      expect(stroke).toBeTruthy();
+      strokes.add(stroke.toLowerCase());
+      const svg = decoded.replace(/stroke="#[0-9a-fA-F]{6}"/, 'stroke="currentColor"');
+      expect(shape(parse(svg))).toEqual(expected);
+    }
+    expect(strokes.size).toBeGreaterThanOrEqual(2);
   });
 });

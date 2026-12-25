@@ -411,4 +411,28 @@ describe("optional response fields and business rules", () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    [{ enabled: true, messagePath: "bad..msg" }, "invalidResponsePath", "messagePath"],
+    [{ enabled: true, receiptPath: "bad..id" }, "invalidResponsePath", "receiptPath"],
+    [
+      { enabled: true, successPath: "bad..ok", successValue: "true" },
+      "invalidResponsePath",
+      "successPath",
+    ],
+    [
+      { enabled: true, successPath: "ok", successValue: "nope" },
+      "invalidSuccessValue",
+      "successValue",
+    ],
+  ])("identifies the offending response field on validation errors: %o", (cfg, message, field) => {
+    let caught;
+    try {
+      validateResponseConfig(cfg);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught?.message).toBe(message);
+    expect(caught?.field).toBe(field);
+  });
 });

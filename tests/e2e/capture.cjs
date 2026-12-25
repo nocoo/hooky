@@ -190,7 +190,15 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     );
   }
   await options.setViewport({ width: 800, height: 600 });
-  // Exercise native <dialog> delete confirmation (cancel keeps template intact)
+  // Exercise native <dialog> delete confirmation: confirm A, then Esc-cancel B must NOT delete B (NEW-P1-1)
+  await options.click("#new-template");
+  await options.waitForFunction(
+    () => document.querySelectorAll("#template-list li:not(.new-item)").length === 2,
+  );
+  await options.click("#new-template");
+  await options.waitForFunction(
+    () => document.querySelectorAll("#template-list li:not(.new-item)").length === 3,
+  );
   await options.click("#delete-template");
   await options.waitForFunction(() => document.getElementById("confirm-dialog").open);
   assert(
@@ -199,8 +207,106 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     ),
     "Settings: Native delete confirmation dialog focuses Cancel by default",
   );
-  await options.click("#confirm-cancel");
+  await options.click("#confirm-delete");
+  await options.waitForFunction(
+    () =>
+      !document.getElementById("confirm-dialog").open &&
+      document.querySelectorAll("#template-list li:not(.new-item)").length === 2,
+  );
+  // Now trigger delete on the second temporary template: returnValue must reset before Esc/close (NEW-P1-1)
+  await options.click("#template-list li:not(.new-item):last-child button");
+  await options.click("#delete-template");
+  await options.waitForFunction(() => document.getElementById("confirm-dialog").open);
+  assert(
+    await options.evaluate(() => document.getElementById("confirm-dialog").returnValue === ""),
+    "Settings: Delete dialog resets stale returnValue before reopening",
+  );
+  await options.keyboard.press("Escape");
   await options.waitForFunction(() => !document.getElementById("confirm-dialog").open);
+  await new Promise((r) => setTimeout(r, 200));
+  assert(
+    await options.evaluate(
+      async () =>
+        document.querySelectorAll("#template-list li:not(.new-item)").length === 2 &&
+        (await chrome.storage.local.get("hooky")).hooky.templates.length === 2 &&
+        document.getElementById("confirm-dialog").returnValue === "",
+    ),
+    "Settings: Pressing Escape after a previous delete confirmation cancels without deleting",
+  );
+  // Clean up the remaining temporary template and re-select the primary E2E template
+  await options.click("#delete-template");
+  await options.waitForFunction(() => document.getElementById("confirm-dialog").open);
+  await options.click("#confirm-delete");
+  await options.waitForFunction(
+    () =>
+      !document.getElementById("confirm-dialog").open &&
+      document.querySelectorAll("#template-list li:not(.new-item)").length === 1,
+  );
+
+  // Exercise inline form validation targeting exact fields and clearing stale errors (NEW-P1-2)
+  await options.$eval("#response-id-path", (el) => {
+    el.value = "bad..id";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await options.click("#save");
+  await options.waitForFunction(
+    () => document.getElementById("response-id-path").getAttribute("aria-invalid") === "true",
+  );
+  assert(
+    await options.evaluate(
+      () =>
+        document.activeElement === document.getElementById("response-id-path") &&
+        document.getElementById("response-message-path").getAttribute("aria-invalid") === null &&
+        !document.getElementById("response-error").hidden,
+    ),
+    "Settings: Invalid response receipt path flags and focuses #response-id-path specifically",
+  );
+  await options.$eval("#response-id-path", (el) => {
+    el.value = "data.id";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert(
+    await options.evaluate(
+      () =>
+        document.getElementById("response-id-path").getAttribute("aria-invalid") === null &&
+        document.getElementById("response-error").textContent === "",
+    ),
+    "Settings: Editing an errored input clears both aria-invalid and its inline error text",
+  );
+  // Test dynamic header validation error wiring & cleanup
+  await options.click("#add-header");
+  await options.$eval("#headers-list .param-row:last-child .header-key", (el) => {
+    el.value = "bad header";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await options.click("#save");
+  await options.waitForFunction(() => !document.getElementById("headers-error").hidden);
+  assert(
+    await options.evaluate(() => {
+      const badKey = document.querySelector("#headers-list .param-row:last-child .header-key");
+      return (
+        badKey.getAttribute("aria-invalid") === "true" &&
+        badKey.getAttribute("aria-describedby") === "headers-error" &&
+        badKey.getAttribute("aria-label") !==
+          document.querySelector("#params-list .param-key")?.getAttribute("aria-label")
+      );
+    }),
+    "Settings: Invalid dynamic header wires aria-invalid, aria-describedby, and header-specific aria-label",
+  );
+  await options.click("#headers-list .param-row:last-child .btn-remove");
+  await options.click("#save");
+  await options.waitForFunction(
+    () =>
+      document.getElementById("status").textContent === "Saved!" &&
+      !document.getElementById("save").disabled,
+  );
+  assert(
+    await options.evaluate(
+      () => document.querySelectorAll("#headers-list [aria-invalid]").length === 0,
+    ),
+    "Settings: Saving clears stale aria-invalid attributes on dynamic header inputs",
+  );
+
   await options.screenshot({
     path: path.resolve("dist/verification/options-capture.png"),
     fullPage: true,
@@ -221,6 +327,14 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
   const popup = await browser.newPage();
   await popup.goto(`${extension}src/popup/popup.html`);
   await popup.waitForSelector(".param-item textarea");
+  assert(
+    await popup.evaluate(
+      () =>
+        !document.getElementById("popup-preview-details").open &&
+        document.getElementById("popup-request-preview").textContent === "",
+    ),
+    "Popup: Collapsed request preview defers formatting on initial open",
+  );
   const manual = "  pasted {{page.title}}\nline two  ";
   await popup.$$eval(
     ".param-item textarea",
@@ -291,9 +405,10 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
       () =>
         document.getElementById("send-btn").hidden &&
         !document.getElementById("send-anyway").hidden &&
-        !!document.getElementById("send-anyway").closest("footer"),
+        !!document.getElementById("send-anyway").closest("footer") &&
+        document.activeElement !== document.body,
     ),
-    "Duplicate confirmation has one explicit footer send action",
+    "Duplicate confirmation has one explicit footer send action and keeps focus inside popup",
   );
   await popup.screenshot({
     path: path.resolve("dist/verification/duplicate-result.png"),
@@ -378,6 +493,9 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
             const size = getComputedStyle(el).fontSize;
             return allowed.includes(size) ? [] : [{ element: el.tagName, size }];
           });
+        const beforeDismiss = state.mount.isConnected;
+        root.querySelector(".close").click();
+        const stillConnectedAfterUntrustedClose = state.mount.isConnected;
         return {
           text: root.textContent,
           visibleIcon: icons
@@ -388,6 +506,7 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
           buttonSize: getComputedStyle(button).fontSize,
           buttonTransform: getComputedStyle(button).textTransform,
           buttonHasIcon: !!button.querySelector("svg[data-lucide]"),
+          untrustedCloseIgnored: beforeDismiss && stillConnectedAfterUntrustedClose,
           violations,
         };
       },
@@ -414,6 +533,10 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
   assert(
     isolatedFeedback?.violations.length === 0,
     `Page feedback: Only canonical Basalt sizes inside the closed shadow root (${JSON.stringify(isolatedFeedback?.violations)})`,
+  );
+  assert(
+    isolatedFeedback?.untrustedCloseIgnored === true,
+    "Page feedback ignores untrusted synthetic close clicks (event.isTrusted)",
   );
   assert(
     await worker.evaluate(

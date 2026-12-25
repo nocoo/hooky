@@ -283,4 +283,15 @@ describe("template request headers", () => {
     expect(isInsecureHttpUrl("http://[::1]:3000/hook")).toBe(false);
     expect(isInsecureHttpUrl("not-a-url")).toBe(false);
   });
+
+  it("serializes JSON body only once when building a POST preview", () => {
+    const spy = vi.spyOn(JSON, "stringify");
+    try {
+      const preview = previewRequest({ ...config, params: [{ key: "text", value: "hello" }] }, {});
+      expect(preview).toContain('"text": "hello"');
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

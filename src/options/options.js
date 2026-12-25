@@ -80,6 +80,7 @@ let editorMode = null; // "template" | "rule" | "rules-list" | "settings" | null
 /** @type {HTMLInputElement | HTMLTextAreaElement | null} */
 let lastValueInput = null;
 let statusTimer;
+let previewTimer;
 let statusExpired = false;
 let notificationMode = "off";
 let notificationCheck = 0;
@@ -130,17 +131,47 @@ function setFieldError(inputEl, errorElId, message) {
   }
 }
 
+const FIELD_ERROR_MAP = {
+  "webhook-url": "webhook-url-error",
+  "duplicate-window": "duplicate-window-error",
+  "response-message-path": "response-error",
+  "response-id-path": "response-error",
+  "response-success-path": "response-error",
+  "response-success-value": "response-error",
+  "rule-value": "rule-value-error",
+};
+
+const RESPONSE_FIELD_TO_ID = {
+  messagePath: "response-message-path",
+  receiptPath: "response-id-path",
+  successPath: "response-success-path",
+  successValue: "response-success-value",
+};
+
+function clearFieldErrorForTarget(target) {
+  if (!target) return;
+  target.removeAttribute("aria-invalid");
+  const errorId =
+    FIELD_ERROR_MAP[target.id] || (target.closest?.("#headers-list") ? "headers-error" : null);
+  if (!errorId) return;
+  if (errorId === "headers-error") {
+    for (const el of headersList.querySelectorAll("[aria-invalid]")) {
+      el.removeAttribute("aria-invalid");
+    }
+  }
+  const errorEl = document.getElementById(errorId);
+  if (errorEl) {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+}
+
 function clearValidationErrors() {
-  for (const id of [
-    "webhook-url",
-    "duplicate-window",
-    "response-message-path",
-    "response-id-path",
-    "response-success-path",
-    "response-success-value",
-    "rule-value",
-  ]) {
+  for (const id of Object.keys(FIELD_ERROR_MAP)) {
     document.getElementById(id)?.removeAttribute("aria-invalid");
+  }
+  for (const el of headersList.querySelectorAll("[aria-invalid]")) {
+    el.removeAttribute("aria-invalid");
   }
   for (const errorId of [
     "webhook-url-error",
@@ -159,7 +190,10 @@ function clearValidationErrors() {
 
 function updateInsecureHeadersWarning() {
   const hasCustomHeaders = getParams(headersList, "header").some((row) => row.key || row.value);
-  httpHeadersWarning.hidden = !(hasCustomHeaders && isInsecureHttpUrl(urlInput.value.trim()));
+  const shouldWarn = hasCustomHeaders && isInsecureHttpUrl(urlInput.value.trim());
+  const wasHidden = httpHeadersWarning.hidden;
+  httpHeadersWarning.hidden = !shouldWarn;
+  if (shouldWarn && wasHidden) announce(t("insecureHttpHeadersWarning"));
 }
 
 // ─── Sidebar navigation ───
@@ -231,18 +265,23 @@ function createParamRow(key = "", value = "", kind = "param") {
   const row = document.createElement("div");
   row.className = "param-row";
 
+  const isHeader = kind === "header";
+  const keyLabel = t(isHeader ? "headerKeyPlaceholder" : "paramKeyPlaceholder");
+  const valueLabel = t(isHeader ? "headerValuePlaceholder" : "paramValuePlaceholder");
+
   const keyInput = document.createElement("input");
   keyInput.type = "text";
-  keyInput.placeholder = t("paramKeyPlaceholder");
+  keyInput.placeholder = keyLabel;
   keyInput.value = key;
   keyInput.className = `${kind}-key`;
   keyInput.spellcheck = false;
   keyInput.autocapitalize = "none";
   keyInput.setAttribute("autocorrect", "off");
-  keyInput.setAttribute("aria-label", t("paramKeyPlaceholder"));
+  keyInput.setAttribute("aria-label", keyLabel);
+  if (isHeader) keyInput.setAttribute("aria-describedby", "headers-error");
 
-  const valueInput = document.createElement(kind === "header" ? "input" : "textarea");
-  if (kind === "header") {
+  const valueInput = document.createElement(isHeader ? "input" : "textarea");
+  if (isHeader) {
     /** @type {HTMLInputElement} */ (valueInput).type = showHeaderValues.checked
       ? "text"
       : "password";
@@ -250,13 +289,14 @@ function createParamRow(key = "", value = "", kind = "param") {
     valueInput.spellcheck = false;
     valueInput.autocapitalize = "none";
     valueInput.setAttribute("autocorrect", "off");
+    valueInput.setAttribute("aria-describedby", "headers-error");
   } else {
     /** @type {HTMLTextAreaElement} */ (valueInput).rows = 1;
   }
-  valueInput.placeholder = t("paramValuePlaceholder");
+  valueInput.placeholder = valueLabel;
   valueInput.value = value;
   valueInput.className = `${kind}-value`;
-  valueInput.setAttribute("aria-label", t("paramValuePlaceholder"));
+  valueInput.setAttribute("aria-label", valueLabel);
   valueInput.addEventListener("focus", () => {
     lastValueInput = valueInput;
   });
@@ -339,14 +379,14 @@ function dismissExpiredStatus() {
   if (statusExpired && !statusNotice.matches(":hover, :focus-within")) clearStatus();
 }
 
-function showStatus(message, error = false) {
+function showStatus(message, error = false, { announce: shouldAnnounce = true } = {}) {
   clearStatus();
   statusNotice.classList.toggle("error", error);
   statusEl.textContent = message;
   statusEl.classList.toggle("error", error);
   statusEl.classList.add("visible");
   showFeedbackPopover();
-  announce(message, error);
+  if (shouldAnnounce) announce(message, error);
   if (!error) {
     statusTimer = setTimeout(() => {
       statusExpired = true;
@@ -375,6 +415,7 @@ function getResponseConfig() {
 }
 
 function updatePreview() {
+  clearTimeout(previewTimer);
   updateInsecureHeadersWarning();
   const params = getParams();
   const context = {
@@ -473,7 +514,7 @@ function showRulesManager(store) {
   setDocumentSectionTitle(t("quickSendRules"));
 
   const rules = store.quickSendRules || [];
-  noRulesEl.classList.toggle("hidden", rules.length > 0);
+  noRulesEl.hidden = rules.length > 0;
 }
 
 function showSettings(store) {
@@ -806,6 +847,34 @@ function populateRuleTemplateSelect(templates, selectedId) {
 
 // ─── Save ───
 
+function findFailingHeaderInput(rows) {
+  const rowEls = [...headersList.querySelectorAll(".param-row")];
+  const seen = new Set();
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const rowEl = rowEls[i];
+    if (!rowEl) continue;
+    const keyInput = /** @type {HTMLInputElement | null} */ (rowEl.querySelector(".header-key"));
+    const valueInput = /** @type {HTMLInputElement | null} */ (
+      rowEl.querySelector(".header-value")
+    );
+    if (!row.key && !row.value) continue;
+    const lower = row.key.toLowerCase();
+    if (row.key && seen.has(lower)) return keyInput;
+    try {
+      buildHeaders([row], { send: { id: "{{send.id}}" } });
+    } catch {
+      return row.key && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(row.key)
+        ? valueInput || keyInput
+        : keyInput;
+    }
+    if (row.key) seen.add(lower);
+  }
+  return /** @type {HTMLInputElement | null} */ (
+    headersList.querySelector(".header-key, .header-value")
+  );
+}
+
 async function saveCurrentTemplate() {
   if (!currentTemplateId) return;
   clearValidationErrors();
@@ -817,7 +886,7 @@ async function saveCurrentTemplate() {
     const message = t(error.message || "invalidEndpoint");
     setFieldError(urlInput, "webhook-url-error", message);
     urlInput.focus();
-    showStatus(message, true);
+    showStatus(message, true, { announce: false });
     return;
   }
 
@@ -833,7 +902,7 @@ async function saveCurrentTemplate() {
     setFieldError(duplicateWindowEl, "duplicate-window-error", message);
     duplicateWindowEl.focus();
     duplicateWindowEl.reportValidity();
-    showStatus(message, true);
+    showStatus(message, true, { announce: false });
     return;
   }
 
@@ -852,12 +921,10 @@ async function saveCurrentTemplate() {
   } catch (error) {
     advancedDetails.open = true;
     const message = t(error.message || "invalidHeader");
-    const firstHeaderInput = /** @type {HTMLInputElement | null} */ (
-      headersList.querySelector(".header-key, .header-value")
-    );
-    setFieldError(firstHeaderInput, "headers-error", message);
-    firstHeaderInput?.focus();
-    showStatus(message, true);
+    const targetHeaderInput = findFailingHeaderInput(changes.headers);
+    setFieldError(targetHeaderInput, "headers-error", message);
+    targetHeaderInput?.focus();
+    showStatus(message, true, { announce: false });
     return;
   }
 
@@ -867,11 +934,14 @@ async function saveCurrentTemplate() {
     advancedDetails.open = true;
     const message = t(error.message || "invalidResponsePath");
     const targetId =
-      error.message === "invalidSuccessValue" ? "response-success-value" : "response-message-path";
+      RESPONSE_FIELD_TO_ID[error.field] ||
+      (error.message === "invalidSuccessValue"
+        ? "response-success-value"
+        : "response-message-path");
     const targetInput = document.getElementById(targetId);
     setFieldError(targetInput, "response-error", message);
     targetInput?.focus();
-    showStatus(message, true);
+    showStatus(message, true, { announce: false });
     return;
   }
 
@@ -900,7 +970,7 @@ async function saveCurrentRule() {
       const message = t("invalidRegex");
       setFieldError(ruleValueInput, "rule-value-error", message);
       ruleValueInput.focus();
-      showStatus(message, true);
+      showStatus(message, true, { announce: false });
       return;
     }
   }
@@ -917,7 +987,7 @@ async function saveCurrentRule() {
 
   const store = await loadStore();
   renderRulesList(store.quickSendRules);
-  noRulesEl.classList.toggle("hidden", (store.quickSendRules || []).length > 0);
+  noRulesEl.hidden = (store.quickSendRules || []).length > 0;
 
   showStatus(t("saved"));
 }
@@ -945,9 +1015,12 @@ async function handleSave() {
 
 function confirmDelete(name) {
   confirmMessage.textContent = t("deleteConfirm", [name]);
+  confirmDialog.returnValue = "";
   return new Promise((resolve) => {
     const onClose = () => {
-      resolve(confirmDialog.returnValue === "confirm");
+      const confirmed = confirmDialog.returnValue === "confirm";
+      confirmDialog.returnValue = "";
+      resolve(confirmed);
     };
     confirmDialog.addEventListener("close", onClose, { once: true });
     confirmDialog.showModal();
@@ -1092,19 +1165,51 @@ const NON_PREVIEW_IDS = new Set([
   "show-header-values",
 ]);
 
+function schedulePreviewUpdate() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(updatePreview, 120);
+}
+
 editorForm.addEventListener("input", (event) => {
   clearStatus();
   const target = /** @type {HTMLElement} */ (event.target);
-  target.removeAttribute("aria-invalid");
-  if (!NON_PREVIEW_IDS.has(target.id)) updatePreview();
+  clearFieldErrorForTarget(target);
+  if (!NON_PREVIEW_IDS.has(target.id)) schedulePreviewUpdate();
+});
+
+urlInput.addEventListener("blur", () => {
+  const url = urlInput.value.trim();
+  if (!url) return;
+  try {
+    prepareWebhook({ url, method: methodSelect.value, params: [] }, {});
+    clearFieldErrorForTarget(urlInput);
+  } catch (error) {
+    setFieldError(urlInput, "webhook-url-error", t(error.message || "invalidEndpoint"));
+  }
+});
+
+document.getElementById("duplicate-window").addEventListener("blur", (event) => {
+  const input = /** @type {HTMLInputElement} */ (event.target);
+  if (input.disabled) return;
+  if (input.checkValidity()) clearFieldErrorForTarget(input);
+  else
+    setFieldError(input, "duplicate-window-error", input.validationMessage || t("requestFailed"));
 });
 
 for (const form of [ruleEditorForm, settingsFormEl]) {
   form.addEventListener("input", (event) => {
     clearStatus();
-    /** @type {HTMLElement} */ (event.target).removeAttribute("aria-invalid");
+    clearFieldErrorForTarget(/** @type {HTMLElement} */ (event.target));
   });
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || confirmDialog.open) return;
+  if (statusNotice.classList.contains("visible")) {
+    clearStatus();
+    if (document.activeElement === document.body) document.getElementById("editor").focus();
+  }
+});
 
 editorForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -1232,6 +1337,7 @@ themeSelect.addEventListener("change", async () => {
 });
 
 async function saveNotifications() {
+  const triggerEl = /** @type {HTMLElement | null} */ (document.activeElement);
   const mode = notificationSelect.value;
   const grantBtn = /** @type {HTMLButtonElement} */ (
     document.getElementById("grant-notification-permission")
@@ -1252,6 +1358,13 @@ async function saveNotifications() {
     notificationSelect.disabled = false;
     grantBtn.disabled = false;
     await refreshNotificationPermission();
+    if (document.activeElement === document.body) {
+      if (triggerEl === grantBtn && !document.getElementById("notification-permission").hidden) {
+        grantBtn.focus();
+      } else {
+        notificationSelect.focus();
+      }
+    }
   }
 }
 notificationSelect.addEventListener("change", () => void saveNotifications());

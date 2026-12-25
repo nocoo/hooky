@@ -11,6 +11,9 @@ async function runPageTextScenarios({ browser, extensionId, port, requests, asse
     await options.waitForSelector('[data-variable="{{page.text}}"]', { visible: true });
     await options.click('[data-variable="{{page.text}}"]');
     await options.type("#params-list .param-row:last-child .param-key", "text");
+    await options.waitForFunction(() =>
+      document.getElementById("request-preview").textContent.includes("{{page.text}}"),
+    );
     assert(
       await options.$eval("#request-preview", (el) => el.textContent.includes("{{page.text}}")),
       "Page text: Settings insert and preview the new variable without collecting page data",

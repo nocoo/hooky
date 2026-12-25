@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "Webhook 삭제"
+  },
+  "addParamLabel": {
+    "message": "매개변수 추가"
+  },
+  "addHeaderLabel": {
+    "message": "헤더 추가"
+  },
+  "headerKeyPlaceholder": {
+    "message": "헤더 이름(예: Authorization)"
+  },
+  "headerValuePlaceholder": {
+    "message": "헤더 값(예: Bearer token)"
   }
 }

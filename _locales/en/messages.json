@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "Delete webhook"
+  },
+  "addParamLabel": {
+    "message": "Add parameter"
+  },
+  "addHeaderLabel": {
+    "message": "Add header"
+  },
+  "headerKeyPlaceholder": {
+    "message": "Header name (e.g. Authorization)"
+  },
+  "headerValuePlaceholder": {
+    "message": "Header value (e.g. Bearer token)"
   }
 }

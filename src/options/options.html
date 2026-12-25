@@ -117,7 +117,7 @@
                   <section class="section">
                     <div class="section-header">
                       <h3 data-i18n="parameters">Parameters</h3>
-                      <button type="button" id="add-param" class="btn-secondary">
+                      <button type="button" id="add-param" class="btn-secondary" data-i18n-aria-label="addParamLabel" aria-label="Add parameter">
                         <svg class="icon" data-lucide="plus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
                         <span data-i18n="addParam">Add</span>
                       </button>
@@ -135,14 +135,14 @@
                     <section class="section">
                       <div class="section-header">
                         <h3 data-i18n="requestHeaders">Request headers</h3>
-                        <button type="button" id="add-header" class="btn-secondary">
+                        <button type="button" id="add-header" class="btn-secondary" data-i18n-aria-label="addHeaderLabel" aria-label="Add header">
                           <svg class="icon" data-lucide="plus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
                           <span data-i18n="addParam">Add</span>
                         </button>
                       </div>
                       <div id="headers-list"></div>
                       <p id="headers-error" class="field-error" hidden></p>
-                      <div id="http-headers-warning" class="banner-warning" hidden>
+                      <div id="http-headers-warning" class="banner-warning" role="note" hidden>
                         <svg class="icon" data-lucide="circle-alert" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
                         <span data-i18n="insecureHttpHeadersWarning">Custom headers are sent unencrypted over plain HTTP. Prefer HTTPS when sending credentials.</span>
                       </div>
@@ -246,8 +246,10 @@
                     <select id="rule-template"></select>
                   </section>
                   <div class="toggle-row">
-                    <label for="rule-enabled" data-i18n="ruleEnabled">Enabled</label>
-                    <input type="checkbox" id="rule-enabled" checked>
+                    <label class="check-label" for="rule-enabled">
+                      <span data-i18n="ruleEnabled">Enabled</span>
+                      <input type="checkbox" id="rule-enabled" checked>
+                    </label>
                   </div>
                   <div class="rule-order">
                     <button type="button" class="btn-secondary" id="rule-up">
@@ -333,13 +335,13 @@
       </main>
     </div>
   </div>
-  <div id="settings-feedback" class="settings-feedback" popover="manual">
+  <div id="settings-feedback" class="settings-feedback" popover="manual" role="region" aria-labelledby="settings-feedback-heading">
     <span class="feedback-icon" aria-hidden="true">
       <svg class="icon feedback-success" data-lucide="check" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
       <svg class="icon feedback-error" data-lucide="x" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
     </span>
     <div class="feedback-copy">
-      <p class="eyebrow" lang="en">Hooky</p>
+      <p id="settings-feedback-heading" class="eyebrow" lang="en">Hooky</p>
       <p id="status" class="status"></p>
     </div>
     <button type="button" id="dismiss-status" class="btn-icon" data-i18n-aria-label="dismiss" aria-label="Dismiss">

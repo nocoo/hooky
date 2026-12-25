@@ -478,5 +478,17 @@
   },
   "deleteTemplateTitle": {
     "message": "Удалить вебхук"
+  },
+  "addParamLabel": {
+    "message": "Добавить параметр"
+  },
+  "addHeaderLabel": {
+    "message": "Добавить заголовок"
+  },
+  "headerKeyPlaceholder": {
+    "message": "Имя заголовка (напр. Authorization)"
+  },
+  "headerValuePlaceholder": {
+    "message": "Значение заголовка (напр. Bearer token)"
   }
 }

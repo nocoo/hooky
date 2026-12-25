@@ -252,8 +252,13 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
     await page.click("#send-btn");
     assert(
-      await page.$eval(".sending-icon", (el) => getComputedStyle(el).animationName === "none"),
-      "Popup: Reduced motion disables the spinner animation",
+      await page.$eval(
+        ".sending-icon",
+        (el) =>
+          getComputedStyle(el).animationName === "spin" &&
+          getComputedStyle(el).animationDuration === "6s",
+      ),
+      "Popup: Reduced motion slows the spinner animation instead of freezing it",
     );
     await page.evaluate(() =>
       globalThis.finishPopupSend({ ok: false, error: "Transport unavailable" }),

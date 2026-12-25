@@ -6,6 +6,7 @@ import { getPageContext } from "../pagecontext.js";
 import { LAST_RESULT_KEY, readLastResult, resultMessage } from "../feedback.js";
 import { prepareWebhook, previewRequest } from "../webhook.js";
 
+const popupForm = /** @type {HTMLFormElement} */ (document.getElementById("popup-form"));
 const noConfigEl = document.getElementById("no-config");
 const webhookPanel = document.getElementById("webhook-panel");
 const templateSelect = /** @type {HTMLSelectElement} */ (
@@ -125,6 +126,13 @@ async function loadDuplicatePreview(token) {
   document.getElementById("duplicate-preview").textContent =
     capture?.preview || t("captureExpired");
   sendAnywayBtn.disabled = !capture?.preview;
+  if (
+    !sendAnywayBtn.disabled &&
+    !sendAnywayBtn.hidden &&
+    (document.activeElement === document.body || document.activeElement === backToCaptureBtn)
+  ) {
+    sendAnywayBtn.focus();
+  }
 }
 
 function renderLastResult(result) {
@@ -135,7 +143,10 @@ function renderLastResult(result) {
   const resultEl = document.getElementById("last-result");
   resultEl.hidden = false;
   resultEl.dataset.state = result.state;
-  document.getElementById("last-result-name").textContent = result.name;
+  const resultNameEl = document.getElementById("last-result-name");
+  resultNameEl.textContent = result.name;
+  resultNameEl.title = result.name;
+  document.getElementById("last-result-full-name").textContent = result.name;
   const timeEl = /** @type {HTMLTimeElement} */ (document.getElementById("last-result-time"));
   const startedDate = new Date(result.startedAt);
   timeEl.dateTime = startedDate.toISOString();
@@ -189,6 +200,9 @@ function renderLastResult(result) {
   renderActions();
   sendAnywayBtn.disabled = true;
   document.getElementById("duplicate-preview").textContent = "";
+  if (duplicateOpen && !backToCaptureBtn.hidden && document.activeElement === document.body) {
+    backToCaptureBtn.focus();
+  }
   if (token) void loadDuplicatePreview(token);
 }
 
@@ -265,7 +279,8 @@ function showTemplate(tpl) {
   urlDisplay.title = tpl.url;
 
   renderParams(tpl.params, pageContext);
-  validateAndSyncPreview(true);
+  if (!previewDetails.open) previewCode.textContent = "";
+  validateAndSyncPreview(previewDetails.open);
 }
 
 function getResolvedParams() {
@@ -366,6 +381,7 @@ async function sendWebhook() {
     if (document.activeElement === document.body) {
       if (!sendBtn.hidden) sendBtn.focus();
       else if (!sendAnywayBtn.hidden && !sendAnywayBtn.disabled) sendAnywayBtn.focus();
+      else if (!backToCaptureBtn.hidden) backToCaptureBtn.focus();
     }
   }
 }
@@ -452,7 +468,10 @@ backToCaptureBtn.addEventListener("click", () => {
   if (!sendBtn.hidden) sendBtn.focus();
   else templateSelect.focus();
 });
-sendBtn.addEventListener("click", () => void sendWebhook());
+popupForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void sendWebhook();
+});
 sendAnywayBtn.addEventListener("click", async () => {
   if (!duplicateToken || sendAnywayBtn.disabled || sending) return;
   sendAnywayBtn.disabled = true;
