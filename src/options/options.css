@@ -17,6 +17,11 @@
   }
 
   .sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     padding-block: var(--basalt-space-card);
@@ -789,6 +794,12 @@
   @media (max-width: 30rem) {
     .layout {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: static;
+      block-size: auto;
+      overflow-y: visible;
     }
 
     .editor-shell {

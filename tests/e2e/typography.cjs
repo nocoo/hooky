@@ -1,6 +1,7 @@
 function typographyViolations(selector = "body") {
-  const host = document.querySelector(selector);
+  const host = typeof selector === "string" ? document.querySelector(selector) : selector;
   const root = host.shadowRoot || host;
+  const allowed = ["11px", "12px", "13px", "14px", "15px", "18px", "24px"];
   return [...root.querySelectorAll("*")]
     .filter((element) => {
       if (
@@ -17,9 +18,7 @@ function typographyViolations(selector = "body") {
     })
     .flatMap((element) => {
       const size = getComputedStyle(element).fontSize;
-      return ["10px", "12px", "14px"].includes(size)
-        ? []
-        : [{ element: element.id || element.tagName, size }];
+      return allowed.includes(size) ? [] : [{ element: element.id || element.tagName, size }];
     });
 }
 

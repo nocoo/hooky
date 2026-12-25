@@ -80,16 +80,16 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
         buttons.every(
           (el) =>
             getComputedStyle(el).fontSize ===
-              (el.classList.contains("btn-primary") ? "14px" : "12px") &&
-            getComputedStyle(el).textTransform === "uppercase" &&
+              (el.classList.contains("btn-primary") ? "14px" : "13px") &&
+            getComputedStyle(el).textTransform === "none" &&
             el.querySelector("svg[data-lucide]"),
         ),
       ),
-      "Popup: Primary and small actions use 14px/12px uppercase text with Lucide icons",
+      "Popup: Primary and compact actions use 14px/13px Basalt sentence-case text with Lucide icons",
     );
     assert(
-      await page.$eval(".param-item textarea", (el) => getComputedStyle(el).fontSize === "12px"),
-      "Popup: Button typography does not change parameter text",
+      await page.$eval(".param-item textarea", (el) => getComputedStyle(el).fontSize === "13px"),
+      "Popup: Parameter text uses canonical 13px Basalt compact size",
     );
     assert(
       await page.evaluate(() => {
@@ -155,7 +155,7 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
     const violations = await page.evaluate(typographyViolations);
     assert(
       violations.length === 0,
-      `Popup: All text and controls use only 10/12/14px (${JSON.stringify(violations)})`,
+      `Popup: All text and controls use canonical Basalt sizes (${JSON.stringify(violations)})`,
     );
 
     for (const locale of await fs.readdir(path.resolve("_locales"))) {
@@ -176,8 +176,8 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
       );
       await page.evaluate(() => {
         document.querySelector(".container").dataset.view = "empty";
-        document.getElementById("webhook-panel").style.display = "none";
-        document.getElementById("no-config").style.display = "block";
+        document.getElementById("webhook-panel").hidden = true;
+        document.getElementById("no-config").hidden = false;
         document.getElementById("send-btn").hidden = true;
         document.getElementById("go-settings").hidden = false;
         document.getElementById("last-result").hidden = true;
@@ -187,7 +187,7 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
           const button = document.getElementById("go-settings").getBoundingClientRect();
           return (
             getComputedStyle(document.querySelector(".feedback-slot")).display === "none" &&
-            document.querySelector(".container").getBoundingClientRect().height <= 240 &&
+            document.querySelector(".container").getBoundingClientRect().height <= 260 &&
             button.bottom <= innerHeight &&
             document.documentElement.scrollWidth <= innerWidth
           );
@@ -196,8 +196,8 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
       );
       await page.evaluate(() => {
         document.querySelector(".container").dataset.view = "ready";
-        document.getElementById("webhook-panel").style.display = "block";
-        document.getElementById("no-config").style.display = "none";
+        document.getElementById("webhook-panel").hidden = false;
+        document.getElementById("no-config").hidden = true;
         document.getElementById("send-btn").hidden = false;
         document.getElementById("go-settings").hidden = true;
         document.getElementById("last-result").hidden = false;
@@ -397,7 +397,7 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
           (count) =>
             count
               ? !document.getElementById("send-btn").hidden
-              : document.getElementById("no-config").style.display === "block",
+              : !document.getElementById("no-config").hidden,
           {},
           count,
         );
@@ -412,7 +412,7 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
         const violations = await popup.evaluate(typographyViolations);
         assert(
           violations.length === 0,
-          `Native popup: Only 10/12/14px computed text for ${count} parameters (${JSON.stringify(violations)})`,
+          `Native popup: Canonical Basalt computed text for ${count} parameters (${JSON.stringify(violations)})`,
         );
         assert(
           await popup.evaluate(() => {
@@ -432,21 +432,21 @@ async function runPopupLayoutScenarios({ browser, extensionId, assert }) {
         );
         if (!count) {
           assert(
-            sizes.height <= 240,
-            "Native popup: Branded setup and footer action fit within 240px",
+            sizes.height <= 260,
+            "Native popup: Branded setup and footer action fit within 260px",
           );
           assert(
             await popup.evaluate(
               () =>
-                document.querySelector(".popup-header .brand").textContent === "Hooky" &&
+                document.querySelector(".popup-header .brand").textContent.trim() === "Hooky" &&
                 !!document.getElementById("go-settings").closest("footer") &&
                 getComputedStyle(document.querySelector(".feedback-slot")).display === "none",
             ),
             "Native popup: Empty state preserves identity without blank feedback",
           );
           assert(
-            await popup.$eval(".task-copy", (el) => getComputedStyle(el).fontSize === "12px"),
-            "Native popup: Setup body copy is 12px",
+            await popup.$eval(".task-copy", (el) => getComputedStyle(el).fontSize === "13px"),
+            "Native popup: Setup body copy uses 13px Basalt compact tier",
           );
           await popup.evaluate(async () => {
             await Promise.allSettled(

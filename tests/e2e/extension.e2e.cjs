@@ -235,11 +235,12 @@ async function runTests() {
     await new Promise((r) => setTimeout(r, 500)); // Wait for creation + re-render
 
     // Editor form should now be visible
-    const formVisible = await optionsPage.$eval(
-      "#editor-form",
-      (el) => el.style.display !== "none",
-    );
+    const formVisible = await optionsPage.$eval("#editor-form", (el) => !el.hidden);
     assert(formVisible, "Options page: Editor form visible after creating template");
+    assert(
+      await optionsPage.$eval("html", (el) => el.lang.toLowerCase().startsWith("en")),
+      "Options page: Document lang reflects active Chrome UI locale",
+    );
     assert(
       await optionsPage.$$eval(".sidebar-nav-btn > svg", (icons) =>
         icons.every((el) => getComputedStyle(el).strokeWidth === "2px" && el.dataset.lucide),
@@ -302,8 +303,8 @@ async function runTests() {
     await new Promise((r) => setTimeout(r, 500)); // Wait for config load
 
     // Webhook panel should be visible (templates exist now)
-    const panelDisplay = await popupPage.$eval("#webhook-panel", (el) => el.style.display);
-    assert(panelDisplay === "block", "Popup: Webhook panel is visible");
+    const panelVisible = await popupPage.$eval("#webhook-panel", (el) => !el.hidden);
+    assert(panelVisible, "Popup: Webhook panel is visible");
 
     // Template dropdown should exist and have one option
     const selectOptions = await popupPage.$$eval("#template-select option", (opts) =>
@@ -377,10 +378,7 @@ async function runTests() {
     assert(webhooksInactive, "Rules: Webhooks panel closed when Rules opened");
 
     // Rules manager should be visible in right pane
-    const rulesManagerVisible = await rulesPage.$eval(
-      "#rules-manager",
-      (el) => el.style.display !== "none",
-    );
+    const rulesManagerVisible = await rulesPage.$eval("#rules-manager", (el) => !el.hidden);
     assert(rulesManagerVisible, "Rules: Rules manager visible in right pane");
 
     // No rules message should be visible
@@ -395,10 +393,7 @@ async function runTests() {
     await new Promise((r) => setTimeout(r, 500));
 
     // Rule editor form should be visible
-    const ruleFormVisible = await rulesPage.$eval(
-      "#rule-editor-form",
-      (el) => el.style.display !== "none",
-    );
+    const ruleFormVisible = await rulesPage.$eval("#rule-editor-form", (el) => !el.hidden);
     assert(ruleFormVisible, "Rules: Rule editor form is visible after adding rule");
 
     // Rules list should have one item (plus the "+ New Rule" action item)
@@ -438,10 +433,7 @@ async function runTests() {
     await new Promise((r) => setTimeout(r, 500));
 
     // After delete, should return to rules-list mode (rules manager visible)
-    const rulesManagerAfterDelete = await rulesPage.$eval(
-      "#rules-manager",
-      (el) => el.style.display !== "none",
-    );
+    const rulesManagerAfterDelete = await rulesPage.$eval("#rules-manager", (el) => !el.hidden);
     assert(rulesManagerAfterDelete, "Rules: Rules manager visible after delete");
 
     // Rules list should be empty (only the "+ New Rule" action item remains)

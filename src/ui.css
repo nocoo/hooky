@@ -542,6 +542,7 @@
     min-block-size: var(--basalt-size-control-sm);
     padding: 0;
     border-radius: calc(var(--basalt-radius-sm) * var(--basalt-corner-scale));
+    font-size: var(--basalt-text-md);
     color: var(--basalt-muted-foreground);
   }
 

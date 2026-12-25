@@ -88,21 +88,21 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     await options.evaluate(
       () =>
         getComputedStyle(document.getElementById("save")).fontSize === "14px" &&
-        getComputedStyle(document.getElementById("save")).textTransform === "uppercase" &&
-        getComputedStyle(document.getElementById("add-param")).fontSize === "12px",
+        getComputedStyle(document.getElementById("save")).textTransform === "none" &&
+        getComputedStyle(document.getElementById("add-param")).fontSize === "13px",
     ),
-    "Settings: Primary actions use 14px and small actions use 12px uppercase text",
+    "Settings: Primary actions use 14px and compact actions use 13px Basalt sentence-case text",
   );
   assert(
     await options.$$eval("[data-variable]", (buttons) =>
       buttons.every(
         (el) =>
-          getComputedStyle(el).fontSize === "10px" &&
+          getComputedStyle(el).fontSize === "11px" &&
           getComputedStyle(el).textTransform === "none" &&
           el.textContent === el.dataset.variable,
       ),
     ),
-    "Settings: Variable insertions retain literal case at the 10px technical size",
+    "Settings: Variable insertions retain literal case at the 11px Basalt micro size",
   );
   assert(
     await options.evaluate(() =>
@@ -110,28 +110,30 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
         const field = getComputedStyle(document.getElementById(id));
         const label = getComputedStyle(document.querySelector(`label[for="${id}"]`));
         return (
-          field.fontSize === "12px" &&
-          label.fontSize === "12px" &&
+          field.fontSize === "14px" &&
+          label.fontSize === "14px" &&
           field.fontFamily === label.fontFamily &&
           field.lineHeight === label.lineHeight
         );
       }),
     ),
-    "Settings: Name, URL and method labels match their input values at 12px, overriding Chrome's 75% body style",
+    "Settings: Name, URL and method labels match their input values at 14px, overriding Chrome's 75% body style",
   );
   assert(
     await options.evaluate(() => {
       const version = document.getElementById("version");
+      const brand = document.querySelector(".sidebar-header .brand");
       const link = document.querySelector(".maker-link");
       return (
         version.textContent === `v${chrome.runtime.getManifest().version}` &&
-        version.getBoundingClientRect().top >= link.getBoundingClientRect().bottom &&
+        version.getBoundingClientRect().left >= brand.getBoundingClientRect().right - 1 &&
         link.href === "https://hexly.ai/" &&
         link.rel.includes("noopener") &&
+        link.querySelector(".maker-copy")?.getAttribute("lang") === "en" &&
         !document.querySelector('[data-i18n="localSettings"], [data-i18n="productTagline"]')
       );
     }),
-    "Settings: Decorated maker link and runtime version replace redundant slogans",
+    "Settings: Basalt SidebarBrand version pill and maker link replace redundant slogans",
   );
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => {
@@ -141,7 +143,7 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     const violations = await options.evaluate(typographyViolations);
     assert(
       violations.length === 0,
-      `Settings: Only 10/12/14px computed text in ${theme} (${JSON.stringify(violations)})`,
+      `Settings: Only canonical Basalt 11-24px computed text in ${theme} (${JSON.stringify(violations)})`,
     );
     await options.$eval(".editor-main", (el) => el.scrollIntoView({ block: "start" }));
     await options.screenshot({
@@ -168,20 +170,31 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
       `Settings: Signature and version remain available at ${width}px`,
     );
     assert(
-      await options.$$eval("button, [role=button]", (buttons) =>
+      await options.$$eval("button", (buttons) =>
         buttons
           .filter((el) => el.getBoundingClientRect().width > 0)
           .every((el) => el.scrollWidth <= el.clientWidth + 1),
       ),
-      `Settings: Button icons and uppercase text fit at ${width}px`,
+      `Settings: Button icons and text fit at ${width}px`,
     );
     const violations = await options.evaluate(typographyViolations);
     assert(
       violations.length === 0,
-      `Settings: Responsive typography uses only 10/12/14px at ${width}px (${JSON.stringify(violations)})`,
+      `Settings: Responsive typography uses only canonical Basalt sizes at ${width}px (${JSON.stringify(violations)})`,
     );
   }
   await options.setViewport({ width: 800, height: 600 });
+  // Exercise native <dialog> delete confirmation (cancel keeps template intact)
+  await options.click("#delete-template");
+  await options.waitForFunction(() => document.getElementById("confirm-dialog").open);
+  assert(
+    await options.evaluate(
+      () => document.activeElement === document.getElementById("confirm-cancel"),
+    ),
+    "Settings: Native delete confirmation dialog focuses Cancel by default",
+  );
+  await options.click("#confirm-cancel");
+  await options.waitForFunction(() => !document.getElementById("confirm-dialog").open);
   await options.screenshot({
     path: path.resolve("dist/verification/options-capture.png"),
     fullPage: true,
@@ -211,9 +224,15 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     },
     manual,
   );
+  await popup.click("#popup-preview-details > summary");
+  await popup.waitForFunction(() =>
+    document.getElementById("popup-request-preview").textContent.includes("pasted {{page.title}}"),
+  );
   const preview = await popup.$eval("#popup-request-preview", (el) => el.textContent);
   assert(
-    preview.includes("authorization: ••••") && !preview.includes("e2e-secret"),
+    preview.includes("authorization: ••••") &&
+      !preview.includes("e2e-secret") &&
+      preview.includes("pasted {{page.title}}"),
     "Native send preview masks headers while retaining edited text",
   );
   await popup.click("#send-btn");
@@ -314,50 +333,81 @@ async function runCaptureScenarios({ browser, extensionId, port, requests, asser
     received.body.notes === selection,
     "Context-menu sends preserve the event selection snapshot and literal send.id text",
   );
-  const pageFeedback = await article.evaluate(
-    () => document.getElementById("__hooky_send_feedback")?.shadowRoot.textContent,
+  const mainWorldIsolation = await article.evaluate(
+    (sendId) => ({
+      noPredictableId: document.getElementById("__hooky_send_feedback") === null,
+      noOpenShadowRoot: [...document.documentElement.children].every(
+        (el) => el.shadowRoot === null,
+      ),
+      noSendIdLeak: !document.documentElement.outerHTML.includes(sendId),
+    }),
+    result.id,
   );
   assert(
-    pageFeedback?.includes("business success rule") &&
-      !pageFeedback.includes(selection) &&
-      !pageFeedback.includes("server-only receipt") &&
-      !pageFeedback.includes("e2e-secret"),
+    mainWorldIsolation.noPredictableId &&
+      mainWorldIsolation.noOpenShadowRoot &&
+      mainWorldIsolation.noSendIdLeak,
+    "Host page cannot access closed shadow root or read sendId from Light DOM",
+  );
+  const isolatedFeedback = await worker.evaluate(async (tabId) => {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const state = globalThis[Symbol.for("hooky.pageFeedback")];
+        if (!state?.root) return null;
+        const root = state.root;
+        const icons = [...root.querySelectorAll(".state-icon svg")];
+        const button = root.querySelector(".view");
+        const allowed = ["11px", "12px", "13px", "14px", "15px", "18px", "24px"];
+        const violations = [...root.querySelectorAll("*")]
+          .filter(
+            (el) =>
+              el.namespaceURI === "http://www.w3.org/1999/xhtml" &&
+              !el.matches("script, style, template") &&
+              [...el.childNodes].some(
+                (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+              ),
+          )
+          .flatMap((el) => {
+            const size = getComputedStyle(el).fontSize;
+            return allowed.includes(size) ? [] : [{ element: el.tagName, size }];
+          });
+        return {
+          text: root.textContent,
+          visibleIcon: icons
+            .filter((el) => getComputedStyle(el).display !== "none")
+            .map((el) => el.dataset.lucide)
+            .join(),
+          strokeOk: icons.every((el) => getComputedStyle(el).strokeWidth === "2px"),
+          buttonSize: getComputedStyle(button).fontSize,
+          buttonTransform: getComputedStyle(button).textTransform,
+          buttonHasIcon: !!button.querySelector("svg[data-lucide]"),
+          violations,
+        };
+      },
+    });
+    return res?.result || null;
+  }, tab.id);
+  assert(
+    isolatedFeedback?.text.includes("business success rule") &&
+      !isolatedFeedback.text.includes(selection) &&
+      !isolatedFeedback.text.includes("server-only receipt") &&
+      !isolatedFeedback.text.includes("e2e-secret"),
     "Real page feedback is visible and carries no capture, credential or receipt contents",
   );
   assert(
-    await article.evaluate(() => {
-      const icons = [
-        ...document
-          .getElementById("__hooky_send_feedback")
-          .shadowRoot.querySelectorAll(".state-icon svg"),
-      ];
-      return (
-        icons
-          .filter((el) => getComputedStyle(el).display !== "none")
-          .map((el) => el.dataset.lucide)
-          .join() === "circle-check" &&
-        icons.every((el) => getComputedStyle(el).strokeWidth === "2px")
-      );
-    }),
+    isolatedFeedback?.visibleIcon === "circle-check" && isolatedFeedback.strokeOk,
     "Page feedback shows one complete official Lucide status icon",
   );
   assert(
-    await article.evaluate(() => {
-      const button = document
-        .getElementById("__hooky_send_feedback")
-        .shadowRoot.querySelector(".view");
-      return (
-        getComputedStyle(button).fontSize === "12px" &&
-        getComputedStyle(button).textTransform === "uppercase" &&
-        !!button.querySelector("svg[data-lucide]")
-      );
-    }),
-    "Page feedback action uses 12px uppercase text and its Lucide icon",
+    isolatedFeedback?.buttonSize === "13px" &&
+      isolatedFeedback.buttonTransform === "none" &&
+      isolatedFeedback.buttonHasIcon,
+    "Page feedback action uses 13px Basalt compact text and its Lucide icon",
   );
-  const feedbackTypography = await article.evaluate(typographyViolations, "#__hooky_send_feedback");
   assert(
-    feedbackTypography.length === 0,
-    `Page feedback: Only 10/12/14px inside the isolated shadow root (${JSON.stringify(feedbackTypography)})`,
+    isolatedFeedback?.violations.length === 0,
+    `Page feedback: Only canonical Basalt sizes inside the closed shadow root (${JSON.stringify(isolatedFeedback?.violations)})`,
   );
   assert(
     await worker.evaluate(
